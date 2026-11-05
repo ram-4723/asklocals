@@ -1,0 +1,1 @@
+All assets are original, made for this kit (no third-party artwork). Logo: a map pin holding a speech bubble (ask + local). Colours: teal #0F766E / #14B8A6, coral #F97362. Fonts: Plus Jakarta Sans and Inter (SIL OFL). og-image.png is the 1200x630 PNG for social cards.

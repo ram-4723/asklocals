@@ -1,0 +1,105 @@
+openapi: 3.1.0
+info: { title: AskLocals API, version: 0.1.0 }
+servers: [{ url: /api/v1 }]
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type: {type: string, format: uri}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        instance: {type: string}
+        traceId: {type: string}
+        errors: {type: array, items: {type: object, properties: {field: {type: string}, message: {type: string}}}}
+    GeoPoint:
+      type: object
+      required: [lat, lng]
+      properties: { lat: {type: number}, lng: {type: number} }
+    UserSummary:
+      type: object
+      properties: { username: {type: string}, displayName: {type: string}, avatarUrl: {type: string}, reputation: {type: integer}, verifiedLocal: {type: boolean} }
+    QuestionSummary:
+      type: object
+      required: [id, title, score, answerCount, createdAt]
+      properties:
+        id: {type: string}
+        slug: {type: string}
+        title: {type: string}
+        excerpt: {type: string}
+        tags: {type: array, items: {type: string}}
+        placeName: {type: string}
+        distanceKm: {type: number}
+        score: {type: integer}
+        answerCount: {type: integer}
+        hasAcceptedAnswer: {type: boolean}
+        author: {$ref: '#/components/schemas/UserSummary'}
+        createdAt: {type: string, format: date-time}
+    CreateQuestion:
+      type: object
+      required: [title, body, location]
+      properties:
+        title: {type: string, minLength: 15, maxLength: 150}
+        body: {type: string, minLength: 20, maxLength: 10000}
+        tags: {type: array, maxItems: 5, items: {type: string}}
+        location: {$ref: '#/components/schemas/GeoPoint'}
+        placeId: {type: string}
+    QuestionPage:
+      type: object
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/QuestionSummary'}}
+        nextCursor: {type: [string, 'null']}
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties: { email: {type: string, format: email}, password: {type: string} }
+    TokenResponse:
+      type: object
+      properties: { accessToken: {type: string}, expiresIn: {type: integer} }
+  responses:
+    Problem:
+      description: Error
+      content: { application/problem+json: { schema: {$ref: '#/components/schemas/Problem'} } }
+paths:
+  /auth/login:
+    post:
+      requestBody: { required: true, content: { application/json: { schema: {$ref: '#/components/schemas/LoginRequest'} } } }
+      responses:
+        '200': { description: OK (sets refresh cookie), content: { application/json: { schema: {$ref: '#/components/schemas/TokenResponse'} } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /auth/refresh:
+    post:
+      responses:
+        '200': { description: Rotated, content: { application/json: { schema: {$ref: '#/components/schemas/TokenResponse'} } } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /questions:
+    get:
+      parameters:
+        - {name: near, in: query, schema: {type: string}, description: "lat,lng"}
+        - {name: radiusKm, in: query, schema: {type: number, maximum: 50}}
+        - {name: tag, in: query, schema: {type: string}}
+        - {name: sort, in: query, schema: {type: string, enum: [recent, top, unanswered]}}
+        - {name: cursor, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, maximum: 50, default: 20}}
+      responses:
+        '200': { description: OK, content: { application/json: { schema: {$ref: '#/components/schemas/QuestionPage'} } } }
+    post:
+      security: [{bearer: []}]
+      parameters: [{name: Idempotency-Key, in: header, schema: {type: string}}]
+      requestBody: { required: true, content: { application/json: { schema: {$ref: '#/components/schemas/CreateQuestion'} } } }
+      responses:
+        '201': { description: Created }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /votes/{targetType}/{targetId}:
+    put:
+      security: [{bearer: []}]
+      parameters:
+        - {name: targetType, in: path, required: true, schema: {type: string, enum: [QUESTION, ANSWER]}}
+        - {name: targetId, in: path, required: true, schema: {type: string}}
+      requestBody: { content: { application/json: { schema: { type: object, properties: { value: {type: integer, enum: [-1, 1]} } } } } }
+      responses: { '204': {description: Voted}, '401': { $ref: '#/components/responses/Problem' } }

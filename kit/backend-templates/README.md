@@ -1,0 +1,1 @@
+Reference templates. Put under `/backend` in your repo (create the Maven wrapper with `mvn -N wrapper:wrapper`); `.github/` goes at the repo root. Not compiled in this kit; check versions at implementation time.

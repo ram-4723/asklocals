@@ -1,0 +1,127 @@
+package local.ask;
+
+import com.fasterxml.jackson.databind.*;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.*;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import java.util.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest(properties="spring.data.mongodb.uri=mongodb://127.0.0.1:${TEST_MONGO_PORT}/asklocals_test_${random.uuid}")
+@EnabledIfEnvironmentVariable(named="TEST_MONGO_PORT",matches="[0-9]+")
+@AutoConfigureMockMvc
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class CommunityTest {
+    @Autowired MockMvc mvc;
+    @Autowired MongoTemplate db;
+    @Autowired ObjectMapper json;
+
+    @AfterAll void clean(){
+        if(db.getDb().getName().startsWith("asklocals_test_")) db.getDb().drop();
+    }
+
+    ResultActions send(MockHttpSession session,String path,Object body) throws Exception {
+        return mvc.perform(post("/api/"+path).session(session).header("X-AskLocals","1")
+            .contentType("application/json").content(json.writeValueAsString(body)));
+    }
+    JsonNode result(ResultActions action) throws Exception {
+        return json.readTree(action.andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
+    }
+    MockHttpSession register(String name) throws Exception {
+        return (MockHttpSession)send(new MockHttpSession(),"auth/register",Map.of("password",UUID.randomUUID().toString(),
+            "email",name+"@example.org","name",name,"home","vashi")).andExpect(status().isOk()).andReturn().getRequest().getSession();
+    }
+    @Test void mediaVisibilityAndRanges() throws Exception {
+        var u=register("photo");
+        var body=json.writeValueAsBytes(Map.of("title","Where is this coffee shop?","body","I took this photo near the market.","tags",List.of(),"placeSlug","mg-road"));
+        var image=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(3,3,1),"png",image);
+        var part=new org.springframework.mock.web.MockMultipartFile("post","post.json","application/json",body);
+        var photo=new org.springframework.mock.web.MockMultipartFile("files","photo.png","image/png",image.toByteArray());
+        var fake=new org.springframework.mock.web.MockMultipartFile("files","bad.png","image/png",body);
+        mvc.perform(multipart("/api/questions").file(part).file(photo).file(fake).session(u).header("X-AskLocals","1"))
+            .andExpect(status().isUnsupportedMediaType());
+        assertEquals(0,db.getCollection("media.files").countDocuments());
+        var q=result(mvc.perform(multipart("/api/questions").file(part).file(photo).session(u).header("X-AskLocals","1")));
+        String id=q.get("id").asText();
+        String path="/api/media/"+id+"/"+q.at("/media/0/id").asText();
+        mvc.perform(get(path)).andExpect(status().isOk()).andExpect(content().bytes(image.toByteArray()));
+        mvc.perform(get(path).header("Range","bytes=2-7")).andExpect(status().isPartialContent())
+            .andExpect(content().bytes(Arrays.copyOfRange(image.toByteArray(),2,8)));
+        var hidden=db.findById(id,Question.class);
+        hidden.status="HIDDEN";
+        db.save(hidden);
+        mvc.perform(get(path)).andExpect(status().isNotFound());
+    }
+
+    @Test void homeIsValidatedAndDemographicsArePrivate() throws Exception {
+        var input=new HashMap<String,Object>();
+        input.put("name","New member");
+        input.put("email","new@example.org");
+        input.put("password",UUID.randomUUID().toString());
+        input.put("age",26);
+        input.put("gender","woman");
+        input.put("home","unknown");
+        send(new MockHttpSession(),"auth/register",input).andExpect(status().isBadRequest());
+        input.put("home","vashi");
+        var session=(MockHttpSession)send(new MockHttpSession(),"auth/register",input)
+            .andExpect(status().isOk()).andReturn().getRequest().getSession();
+        var state=result(mvc.perform(get("/api/state").session(session)));
+        assertEquals("vashi",state.get("home").asText());
+        assertEquals("Navi Mumbai",state.at("/user/area").asText());
+        assertTrue(state.findValues("age").isEmpty());
+        assertTrue(state.findValues("gender").isEmpty());
+        send(session,"auth/home",Map.of("home","indiranagar")).andExpect(status().isOk());
+        assertEquals("indiranagar",result(mvc.perform(get("/api/state").session(session))).get("home").asText());
+        assertEquals("kopar-khairane",result(mvc.perform(get("/api/state"))).get("home").asText());
+    }
+
+    @Test void signInAgain() throws Exception {
+        var credentials=Map.of("name","Me","home","vashi","email","member@example.org","password",UUID.randomUUID().toString());
+        var member=result(send(new MockHttpSession(),"auth/register",credentials));
+        send(new MockHttpSession(),"auth/register",credentials).andExpect(status().isConflict());
+        var wrong=new HashMap<>(credentials);
+        wrong.put("password",UUID.randomUUID().toString());
+        send(new MockHttpSession(),"auth/login",wrong).andExpect(status().isUnauthorized());
+        assertEquals(member,result(send(new MockHttpSession(),"auth/login",credentials)));
+    }
+
+    @Test void sharedConversation() throws Exception {
+        var owner=register("owner");
+        var other=register("other");
+        var guest=new MockHttpSession();
+        var input=Map.of("title","Where can I get good coffee?","body","Looking for a cafe open at seven.","placeSlug","indiranagar","tags",List.of("coffee"));
+        mvc.perform(post("/api/questions")).andExpect(status().isForbidden());
+        send(guest,"questions",input).andExpect(status().isUnauthorized());
+        var id=result(send(owner,"questions",input)).get("id").asText();
+        String path="questions/"+id+"/";
+        var answer=result(send(other,path+"answers",Map.of("body","Try the one near the park."))).get("id").asText();
+        send(other,path+"accept/"+answer,Map.of()).andExpect(status().isForbidden());
+        send(owner,path+"accept/"+answer,Map.of()).andExpect(status().isOk());
+        send(owner,path+"comments/"+answer,Map.of("body","Thanks for the tip!")).andExpect(status().isOk());
+        send(other,path+"bookmark",Map.of()).andExpect(status().isOk());
+        send(other,path+"vote/"+id+"/1",Map.of()).andExpect(status().isOk());
+        send(other,path+"reports",Map.of("body","Example reason")).andExpect(status().isOk());
+        send(other,"reports/fake/RESOLVED",Map.of()).andExpect(status().isForbidden());
+        var state=result(mvc.perform(get("/api/state").session(owner)));
+        assertTrue(state.get("bookmarks").isEmpty());
+        assertTrue(state.get("reports").isEmpty());
+        assertFalse(state.toString().contains("@example.org"));
+        assertFalse(state.toString().contains("passwordHash"));
+        var q=state.at("/questions/0");
+        assertEquals(1,q.get("score").asInt());
+        assertFalse(q.has("votes"));
+        assertTrue(q.at("/answers/0/accepted").asBoolean());
+        assertEquals(1,q.at("/answers/0/comments").size());
+        assertEquals(id,result(mvc.perform(get("/api/state").session(other))).at("/bookmarks/0").asText());
+        send(other,"auth/logout",Map.of()).andExpect(status().isOk());
+        assertTrue(other.isInvalid());
+    }
+}

@@ -1,0 +1,196 @@
+package local.ask;
+
+import java.util.*;
+import org.springframework.web.multipart.MultipartFile;
+import java.time.Instant;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.data.annotation.*;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.*;
+import static org.springframework.data.mongodb.core.query.Criteria.where;
+import static org.springframework.data.mongodb.core.query.Query.query;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+@Document("questions")
+class Question {
+    @Id public String id = UUID.randomUUID().toString();
+    @Version @JsonIgnore public Long version;
+    public String title,body,slug,placeSlug,placeName,acceptedAnswerId;
+    public String status="OPEN", createdAt=Instant.now().toString();
+    public List<String> tags;
+    public Person author;
+    public List<Attachment> media = new ArrayList<>();
+    public int viewCount;
+    public List<Answer> answers = new ArrayList<>();
+    @JsonIgnore public Map<String,Integer> votes = new HashMap<>();
+    public int getScore(){return votes.values().stream().mapToInt(Integer::intValue).sum();}
+    public int getAnswerCount(){return answers.size();}
+    Answer answer(String aid) {
+        return answers.stream().filter(a->a.id.equals(aid)).findFirst()
+            .orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Answer missing."));
+    }
+}
+
+class Answer {
+    public String id=UUID.randomUUID().toString(), body, createdAt=Instant.now().toString();
+    public Person author;
+    public List<Attachment> media = new ArrayList<>();
+    public boolean accepted;
+    public List<Comment> comments=new ArrayList<>();
+    @JsonIgnore public Map<String,Integer> votes=new HashMap<>();
+    public int getScore(){return votes.values().stream().mapToInt(Integer::intValue).sum();}
+}
+
+record Comment(String id,String body,Person author,String createdAt) {}
+@Document("reports")
+record Report(@Id String id,String targetId,String targetTitle,String reason,String reportedBy,String createdAt,String status) {}
+
+@RestController
+@RequestMapping("/api")
+class Community {
+    private final MongoTemplate db;
+    private final Accounts accounts;
+    private final Media media;
+    private final HttpServletRequest request;
+
+
+    Community(MongoTemplate db, Accounts accounts, HttpServletRequest request, Media media) {
+        this.media=media;
+        this.db=db;
+        this.accounts=accounts;
+        this.request=request;
+    }
+
+    private Account user(){return accounts.require(request);}
+
+    private Question find(String id) {
+        Question q=db.findById(id,Question.class);
+        if(q==null || !"OPEN".equals(q.status)) throw new ResponseStatusException(NOT_FOUND,"Question unavailable.");
+        return q;
+    }
+
+    record State(String home,Collection<Place> places,Person user,boolean moderator,List<Person> people,List<Question> questions,
+                 Set<String> bookmarks,Map<String,Integer> votes,List<Report> reports,Set<String> readNotifications){}
+
+    @GetMapping("/state")
+    State state() {
+        var u=accounts.current(request);
+        var questions=db.find(query(where("status").is("OPEN")),Question.class);
+        var people=db.findAll(Account.class).stream().map(Account::publicProfile).toList();
+        Map<String,Integer> votes=new HashMap<>();
+        if(u!=null) for(var q:questions){
+            if(q.votes.containsKey(u.id)) votes.put(u.id+":QUESTION:"+q.id,q.votes.get(u.id));
+            for(var a:q.answers) if(a.votes.containsKey(u.id)) votes.put(u.id+":ANSWER:"+a.id,a.votes.get(u.id));
+        }
+        boolean mod=u!=null && u.moderator;
+        return new State(u==null || u.home==null?Places.DEFAULT:u.home,Places.all(),u==null?null:u.publicProfile(),mod,people,questions,u==null?Set.of():u.bookmarks,
+            votes,mod?db.findAll(Report.class):List.of(),u==null?Set.of():u.read);
+    }
+
+    record NewQuestion(@NotBlank @Size(min=15,max=200) String title,@NotBlank @Size(min=20,max=10000) String body,
+                       @NotNull @Size(max=5) List<@NotBlank @Size(max=40) String> tags,@NotBlank String placeSlug){}
+    @PostMapping(value="/questions",consumes="application/json")
+    Question ask(@Valid @RequestBody NewQuestion input) {
+        return askWithMedia(input,List.of());
+    }
+
+    @PostMapping(value="/questions",consumes="multipart/form-data")
+    Question askWithMedia(@Valid @RequestPart("post") NewQuestion input,@RequestPart("files") List<MultipartFile> files) {
+        var q=new Question();
+        q.author=user().publicProfile();
+        q.title=input.title().strip();
+        q.body=input.body().strip();
+        q.tags=input.tags();
+        q.placeSlug=input.placeSlug();
+        q.placeName=Places.require(q.placeSlug).name();
+        if(q.placeName==null || q.title.length()<15 || q.body.length()<20)
+            throw new ResponseStatusException(BAD_REQUEST,"Check the place, title and details.");
+        q.slug=q.title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+","-");
+        return media.attach(files, items->{q.media=items; return db.insert(q);});
+    }
+
+    record Text(@NotBlank @Size(min=3,max=8000) String body){}
+    @PostMapping(value="/questions/{id}/answers",consumes="application/json")
+    Answer answer(@PathVariable String id,@Valid @RequestBody Text input) {
+        return answerWithMedia(id,input,List.of());
+    }
+
+    @PostMapping(value="/questions/{id}/answers",consumes="multipart/form-data")
+    Answer answerWithMedia(@PathVariable String id,@Valid @RequestPart("post") Text input,
+                           @RequestPart("files") List<MultipartFile> files) {
+        Answer a=new Answer();
+        a.author=user().publicProfile();
+        a.body=input.body().strip();
+        var q=find(id);
+        q.answers.add(a);
+        return media.attach(files, items->{a.media=items; db.save(q); return a;});
+    }
+
+    @PostMapping("/questions/{id}/comments/{aid}")
+    void comment(@PathVariable String id,@PathVariable String aid,@Valid @RequestBody Text input) {
+        var u=user();
+        var q=find(id);
+        q.answer(aid).comments.add(new Comment(UUID.randomUUID().toString(),input.body().strip(),u.publicProfile(),Instant.now().toString()));
+        db.save(q);
+    }
+
+    @PostMapping("/questions/{id}/accept/{aid}")
+    void accept(@PathVariable String id,@PathVariable String aid) {
+        var u=user();
+        var q=find(id);
+        if(!q.author.id().equals(u.id)) throw new ResponseStatusException(FORBIDDEN,"Only the author can accept.");
+        q.acceptedAnswerId=q.answer(aid).id;
+        q.answers.forEach(a->a.accepted=a.id.equals(aid));
+        db.save(q);
+    }
+
+    @PostMapping("/questions/{id}/vote/{target}/{value}")
+    void vote(@PathVariable String id,@PathVariable String target,@PathVariable int value) {
+        var u=user();
+        if(value!=1 && value!=-1) throw new ResponseStatusException(BAD_REQUEST,"Invalid vote.");
+        var q=find(id);
+        var votes=id.equals(target)?q.votes:q.answer(target).votes;
+        votes.compute(u.id,(key,old)->old!=null && old==value ? null : Integer.valueOf(value));
+        db.save(q);
+    }
+
+    @PostMapping("/questions/{id}/bookmark")
+    void bookmark(@PathVariable String id) {
+        var u=user();
+        find(id);
+        if(!u.bookmarks.add(id)) u.bookmarks.remove(id);
+        db.save(u);
+    }
+
+    @PostMapping("/read")
+    void read(@RequestBody @Valid Read input) {
+        var u=user();
+        if(input.read()) u.read.addAll(input.ids()); else u.read.removeAll(input.ids());
+        db.save(u);
+    }
+    record Read(@NotNull @Size(max=1000) List<@NotBlank @Size(max=80) String> ids,boolean read){}
+
+    @PostMapping("/questions/{id}/reports")
+    void report(@PathVariable String id,@Valid @RequestBody Text input) {
+        var u=user();
+        var q=find(id);
+        db.insert(new Report(UUID.randomUUID().toString(),id,q.title,input.body(),u.profile.username(),Instant.now().toString(),"OPEN"));
+    }
+
+    @PostMapping("/reports/{id}/{status:RESOLVED|REJECTED}")
+    void review(@PathVariable String id,@PathVariable String status) {
+        if(!user().moderator) throw new ResponseStatusException(FORBIDDEN,"Moderator access required.");
+        var r=db.findById(id,Report.class);
+        if(r==null || !r.status().equals("OPEN")) throw new ResponseStatusException(NOT_FOUND,"Report unavailable.");
+        if(status.equals("RESOLVED")){
+            var q=db.findById(r.targetId(),Question.class);
+            if(q!=null){q.status="HIDDEN"; db.save(q);}
+        }
+        db.save(new Report(id,r.targetId(),r.targetTitle(),r.reason(),r.reportedBy(),r.createdAt(),status));
+    }
+}

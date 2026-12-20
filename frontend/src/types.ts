@@ -1,3 +1,4 @@
+export interface Attachment { id: string; type: string; size: number }
 export interface Person {
   id: string;
   username: string;
@@ -11,6 +12,7 @@ export interface Person {
 }
 
 export interface Answer {
+  media?: Attachment[];
   id: string;
   body: string;
   author: Person;
@@ -21,6 +23,7 @@ export interface Answer {
 }
 
 export interface Question {
+  media?: Attachment[];
   id: string;
   slug: string;
   title: string;

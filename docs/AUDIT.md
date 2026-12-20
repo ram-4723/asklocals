@@ -1,3 +1,7 @@
+# Implementation update
+
+The original audit below predates the React demo. The approved starting point at 6cfbab9 was a Vite SPA with React Router, React Query, localStorage sessions and seeded conversations. No server routes or database existed. Users shared a mock ID, could impersonate authors and could access moderation locally. The new development build moves identity and permissions to Spring and stores shared data in MongoDB. See [current functionality and limitations](LOCAL.md).
+
 # AskLocals project audit
 
 **Audit date:** 2026-11-05  

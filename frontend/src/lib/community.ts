@@ -1,0 +1,101 @@
+import { QueryClient, useQuery } from '@tanstack/react-query'
+import type { Person, Question, Report, FeedFilters } from '../types'
+import { ago } from './time'
+
+export const queryClient = new QueryClient()
+export interface Place {slug:string;name:string;city:string}
+interface State {
+  places: Place[]
+  home: string
+  user: Person | null
+  moderator: boolean
+  people: Person[]
+  questions: Question[]
+  votes: Record<string, number>
+  bookmarks: string[]
+  reports: Report[]
+  readNotifications: string[]
+}
+
+async function request<T>(path: string, body?: unknown): Promise<T> {
+  const response = await fetch('/api/' + path, body === undefined ? {} : {
+    method: 'POST', headers: body instanceof FormData ? {'X-AskLocals':'1'} : { 'Content-Type': 'application/json', 'X-AskLocals': '1' },
+    body: body instanceof FormData ? body : JSON.stringify(body),
+  })
+  const text = await response.text()
+  if (!response.ok) {
+    let message = response.status === 429 ? 'Too many attempts. Please wait a minute.' : 'Could not save. Try again.'
+    try { message = JSON.parse(text).detail || message } catch { /* proxy response */ }
+    throw new Error(message)
+  }
+  return JSON.parse(text || "null")
+}
+
+export function useCommunity() {
+  return useQuery({ queryKey: ['community'], queryFn: () => request<State>('state'),
+    refetchInterval: 15000, staleTime: 8000, retry: 1 })
+}
+
+export async function save<T = void>(path: string, body: unknown = {}): Promise<T> {
+  const result = await request<T>(path, body)
+  if(path === 'auth/logout') {
+    await queryClient.resetQueries({ queryKey: ['community'] })
+  } else {
+    await queryClient.invalidateQueries({ queryKey: ['community'] })
+  }
+  return result
+}
+
+export function action(path: string, body = {}) {
+  return save(path, body).then(() => true).catch((error: Error) => {
+    window.alert(error.message)
+    return false
+  })
+}
+
+export function notifications(state: Pick<State,'user'|'questions'>) {
+  const uid = state.user?.id
+  return state.questions.flatMap(q => q.answers.flatMap(a => {
+    const items = []
+    if (q.author.id === uid && a.author.id !== uid)
+      items.push({ id: a.id, kind: 'answer', title: a.author.displayName + ' answered your question', detail: q.title, time: ago(a.createdAt), questionId: q.id, color: 'coral' })
+    if (a.accepted && a.author.id === uid)
+      items.push({ id: 'accepted-' + a.id, kind: 'helpful', title: 'Your answer was accepted', detail: q.title, time: 'Accepted', questionId: q.id, color: 'green' })
+    return items
+  }))
+}
+
+export function filterQuestions(questions: Question[], filters: FeedFilters = {}): Question[] {
+  let items = questions.filter(item => item.status !== 'HIDDEN')
+  if (filters.placeSlug) items = items.filter(item => item.placeSlug === filters.placeSlug)
+  if (filters.tag) items = items.filter(item => item.tags.includes(filters.tag!))
+  if (filters.query?.trim()) {
+    const tokens = filters.query.toLowerCase().trim().split(/\s+/)
+    items = items.filter(item => tokens.some(token => [item.title,item.body,...item.tags,item.placeName].join(' ').toLowerCase().includes(token)))
+  }
+  if (filters.sort === 'top') return items.sort((a,b) => b.score - a.score)
+  if (filters.sort === 'unanswered') items = items.filter(item => !item.answers.length)
+  return items.sort((a,b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+}
+
+export function publish<T = void>(path:string, post:object, files:File[]) {
+  if (!files.length) return save<T>(path,post)
+  const data = new FormData()
+  data.append('post',new Blob([JSON.stringify(post)],{type:'application/json'}))
+  files.forEach(file=>data.append('files',file))
+  return save<T>(path,data)
+}
+
+export function cityFeed(sorted:Question[], places:Place[], home:string) {
+  const city=places.find(p=>p.slug===home)?.city
+  const areas=new Set(places.filter(p=>p.city===city).map(p=>p.slug))
+  const local=sorted.filter(q=>q.placeSlug===home)
+  const others=sorted.filter(q=>q.placeSlug!==home && areas.has(q.placeSlug))
+  const result:Question[]=[]
+  let i=0
+  for(let n=0;n<local.length;n++){
+    result.push(local[n])
+    if(n%4===3 && others[i]) result.push(others[i++])
+  }
+  return result.concat(others.slice(i))
+}

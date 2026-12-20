@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { Shell } from './components/Shell';
 const FeedPage = lazy(() => import('./pages/FeedPage').then(module => ({ default: module.FeedPage })));
@@ -16,7 +16,7 @@ const PeopleDirectory = lazy(() => import('./pages/CommunityPages').then(module 
 const PersonPage = lazy(() => import('./pages/CommunityPages').then(module => ({ default: module.PersonPage })));
 const PrivacyPage = lazy(() => import('./pages/CommunityPages').then(module => ({ default: module.PrivacyPage })));
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 8_000, gcTime: 240_000, retry: 1, refetchOnWindowFocus: false } } });
+import { queryClient } from './lib/community';
 
 function NotFound() {
   const navigate = useNavigate();

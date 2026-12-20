@@ -1,6 +1,6 @@
 # ADR 0001: Greenfield target architecture
 
-- **Status:** Proposed; awaiting user approval
+- **Status:** React, Spring Boot and MongoDB approved for local implementation
 - **Date:** 2026-11-05
 
 ## Context
@@ -22,6 +22,6 @@ The supplied kit describes a new local-knowledge Q&A platform but contains no ex
 - Geo-search and media work will have local implementations or explicit disabled states until provider credentials are supplied.
 - This is a new application, so no Express migration or data migration is needed. The kit’s Express-to-Spring strangler guidance does not apply to the supplied materials.
 
-## Approval requested
+## Implementation notes
 
-Approve or revise this architecture and delivery sequence before feature implementation, as required by the supplied `AGENTS.md` and master project brief.
+See [local build](../LOCAL.md) for the current session model, API and remaining work.

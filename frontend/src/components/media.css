@@ -1,0 +1,13 @@
+.media-picker { margin: 16px 0; }
+.media-picker input[hidden] { display:none }
+.media-picker small {display:block; font-size:12px; line-height:1.55; opacity:.8; margin-top:8px}
+.post-media {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:10px; margin:14px 0}
+.post-media > button,.preview-tile {position:relative; border:none; background:rgba(108,127,130,.1); border-radius:14px; padding:0; overflow:hidden; cursor:zoom-in}
+.post-media > video,.post-media > button img,.preview-tile :is(img,video) {display:block; width:100%; max-height:370px; object-fit:contain; border-radius:14px}
+.preview-tile :is(img,video) {height:170px}
+.preview-tile button,.photo-viewer button {position:absolute; right:8px; top:8px; z-index:1; background:#172525dc; color:white; border:none; border-radius:50%; display:grid; place-items:center; width:34px; height:34px; cursor:pointer}
+.photo-viewer {margin:auto; padding:0; border:0; background:transparent; max-width:95vw; max-height:94vh}
+.photo-viewer::backdrop {background:#081414e6}
+.photo-viewer img {display:block; max-width:94vw; max-height:92vh; object-fit:contain}
+.post-media video {background:#121818}
+.media-picker button:focus-visible,.post-media button:focus-visible {outline:3px solid #079987; outline-offset:2px}

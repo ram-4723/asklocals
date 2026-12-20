@@ -1,0 +1,33 @@
+import { expect, it } from 'vitest'
+import { filterQuestions, notifications, cityFeed } from './community'
+import { seedState } from './demo-data'
+
+it('filters without changing the cached question order', () => {
+  const input = structuredClone(seedState.questions)
+  const sample = input[0]
+  const results = filterQuestions(input, { placeSlug: sample.placeSlug, query: sample.title, sort: 'top' })
+  expect(results).toContain(sample)
+  expect(results.every(q => q.placeSlug === sample.placeSlug)).toBe(true)
+  expect(input).toEqual(seedState.questions)
+})
+
+it('shows replies only to the question owner and excludes self replies', () => {
+  const q = structuredClone(seedState.questions.find(item => item.answers.length)!)
+  const a = q.answers[0]
+  a.author = { ...a.author, id: 'other' }
+  q.answers = [a]
+  const state = { ...seedState, questions: [q], user: q.author, people: [], moderator: false }
+  expect(notifications(state).map(n => n.id)).toEqual([a.id])
+  expect(notifications({...state, user:null})).toEqual([])
+  a.author = q.author
+  a.accepted = false
+  expect(notifications(state)).toEqual([])
+})
+
+it('mixes four home posts with one city post and excludes other cities',()=>{
+  const places=['home','other','outside'].map(slug=>({slug,name:slug,city:slug==='outside'?'B':'A'}))
+  const posts=['outside','other','home','home','home','home','home'].map((placeSlug,i)=>({...seedState.questions[0],placeSlug,id:String(i)}))
+  expect(cityFeed(posts,places,'home').map(q=>q.id)).toEqual(['2','3','4','5','1','6'])
+  expect(cityFeed(posts,places,'outside').map(q=>q.id)).toEqual(['0'])
+  expect(cityFeed(posts.slice(0,2),places,'home').map(q=>q.id)).toEqual(['1'])
+})

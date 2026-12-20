@@ -140,6 +140,6 @@ export interface DemoState {
 export interface FeedFilters {
   query?: string;
   placeSlug?: string;
-  sort?: 'recent' | 'top' | 'unanswered';
+  sort?: 'recent' | 'oldest' | 'top' | 'unanswered';
   tag?: string;
 }

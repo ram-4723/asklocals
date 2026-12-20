@@ -83,7 +83,8 @@ export function FeedPage({nearby=false}:{nearby?:boolean}){
   const explore=loc.pathname==='/explore'||loc.pathname==='/search'
   const area=params.get('area')||''
   const around=neighbours(places,place)
-  const sorted=filterQuestions(questions,{query,tag,sort:params.get('sort')==='top'?'top':'recent'})
+  const sort=params.get('sort')
+  const sorted=filterQuestions(questions,{query,tag,sort:sort==='top'?'top':sort==='recent'?'recent':'oldest'})
   const results=explore?sorted:questionsForFeed(sorted,places,home,tab,following,nearby,area)
   const tabs=[
     {id:'all',name:'For You',Icon:Heart,to:'/'},
@@ -116,7 +117,7 @@ export function FeedPage({nearby=false}:{nearby?:boolean}){
         {area&&<Follow kind="place" id={area} label={active.name}/>}</div>}
       {explore&&<>
         <div className="al-tools"><h2>{query?'Results for “'+query+'”':tag?'#'+tag:'Explore all communities'}</h2>
-          <select aria-label="Sort" value={params.get('sort')||'recent'} onChange={e=>{params.set('sort',e.target.value);setParams(params)}}><option value="recent">Recent</option><option value="top">Most helpful</option></select>
+          <select aria-label="Sort" value={sort||'oldest'} onChange={e=>{params.set('sort',e.target.value);setParams(params)}}><option value="oldest">Oldest first</option><option value="recent">Newest first</option><option value="top">Most helpful</option></select>
         </div>
         {!tag&&<div className="al-suggestions">
           {places.filter(p=>contains(p.name+' '+p.city)).slice(0,6).map(p=><Link key={p.slug} to={'/places/'+p.slug}><MapPin/>{p.name}, {p.city}</Link>)}

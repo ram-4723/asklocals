@@ -11,6 +11,16 @@ it('filters without changing the cached question order', () => {
   expect(input).toEqual(seedState.questions)
 })
 
+it('sorts the oldest posts first when selected',()=>{
+  const sample=seedState.questions[0]
+  const posts=[
+    {...sample,id:'new',createdAt:'2026-03-01T00:00:00Z'},
+    {...sample,id:'old',createdAt:'2026-01-01T00:00:00Z'},
+    {...sample,id:'middle',createdAt:'2026-02-01T00:00:00Z'},
+  ]
+  expect(filterQuestions(posts,{sort:'oldest'}).map(q=>q.id)).toEqual(['old','middle','new'])
+})
+
 it('shows replies only to the question owner and excludes self replies', () => {
   const q = structuredClone(seedState.questions.find(item => item.answers.length)!)
   const a = q.answers[0]

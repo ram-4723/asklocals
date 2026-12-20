@@ -133,7 +133,9 @@ export function filterQuestions(questions: Question[], filters: FeedFilters = {}
   }
   if (filters.sort === 'top') return items.sort((a,b) => b.score - a.score)
   if (filters.sort === 'unanswered') items = items.filter(item => !item.answers.length)
-  return items.sort((a,b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+  return items.sort((a,b) => filters.sort === 'oldest'
+    ? Date.parse(a.createdAt) - Date.parse(b.createdAt)
+    : Date.parse(b.createdAt) - Date.parse(a.createdAt))
 }
 
 export function publish<T = void>(path:string, post:object, files:File[]) {

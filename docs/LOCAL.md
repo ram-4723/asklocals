@@ -59,7 +59,7 @@ Both editors optimize selected files locally before uploading. Source limits are
 
 Kopar Khairane in Navi Mumbai is the default for guests, new members and older accounts without a saved selection. The server validates stable neighbourhood IDs and derives the city from the catalogue. POST /api/auth/home changes the signed-in member’s home. Guests can browse other places without saving them. Profiles show the city. Optional age and gender stay in the account record and are excluded from feed and profile responses.
 
-For You shows public questions from every city in newest-first order, so a post can reach members outside its neighbourhood. Unanswered also spans all cities. The Primary and Nearby tabs stay location-scoped, and Following shows posts from followed places and people. Search and place pages allow exploring outside the home city. This is browser-side personalization of public content, not an access boundary or GPS-based distance ranking.
+For You shows public questions from every city in oldest-first order, so a post can reach members outside its neighbourhood. The Explore sort menu can switch between oldest first, newest first and most helpful. Unanswered also spans all cities. The Primary and Nearby tabs stay location-scoped, and Following shows posts from followed places and people. Search and place pages allow exploring outside the home city. This is browser-side personalization of public content, not an access boundary or GPS-based distance ranking.
 
 ## Community dashboard
 

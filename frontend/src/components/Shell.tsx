@@ -80,7 +80,7 @@ function Layout(){
     <a className="skip-link" href="#main-content">Skip to content</a>
     <header className="al-top"><div className="al-bar">
       <button className="al-mobile" aria-label="Navigation" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button>
-      <Link to="/" className="al-brand"><i aria-hidden="true"/>Ask<span>Locals</span></Link>
+      <Link to="/" className="al-brand"><img className="al-brand-mark" src="/asklocals-mark.png" alt=""/>Ask<span>Locals</span></Link>
       <SearchBox/>
       <nav aria-label="Main">
         <NavLink end to="/"><Home/>Home</NavLink>

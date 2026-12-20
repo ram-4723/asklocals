@@ -21,8 +21,7 @@
 .al-bar {height:calc(80 * var(--unit));padding:0 1.55% 0 2.9%;gap:2.65%}
 .al-brand {display:flex;align-items:center;font-size:1.93em;letter-spacing:-.025em;font-weight:850;line-height:1;flex:0 0 15.8%}
 .al-brand span {color:#e86a53}
-.al-brand i {position:relative;width:1.2em;height:1.2em;background:linear-gradient(145deg,#e86a53,#f2b76b);border-radius:50% 50% 50% 9%;transform:rotate(-45deg);margin:-.24em .36em 0 0;box-shadow:inset -4px -2px 6px #76372d66}
-.al-brand i:after {content:"";position:absolute;inset:27%;border-radius:50%;background:linear-gradient(#f7cfaa,#fff5eb)}
+.al-brand-mark {display:block;flex:none;width:1.55em;height:1.55em;object-fit:contain;margin:-.08em .06em 0 -.18em}
 .al-search {display:flex;align-items:center;gap:.5em;flex:1;min-width:0;height:calc(50 * var(--unit));background:#ffffff22;border-radius:.95em;padding:0 .65em 0 .88em;margin-right:2.35%}
 .al-search:focus-within {outline:2px solid var(--cyan)}
 .al-search input {width:100%;min-width:0;outline:none;font-weight:600;font-size:.94em}

@@ -67,7 +67,7 @@
 .al-grow svg:last-child {position:absolute;bottom:6%;right:6%;padding:.38em;border-radius:50%;width:2.08em;height:2.08em;background:var(--gradient)}
 .al-side footer {display:flex;gap:1em;flex-wrap:wrap;font-size:.78em;justify-content:center;margin:24px 0}
 .al-main {flex:1;min-width:0}
-.al-inner {max-width:1024px;margin:1.2em auto 3em}
+.al-inner {max-width:1320px;margin:1.2em auto 3em}
 .al-hero {height:calc(260 * var(--unit));border-radius:calc(28 * var(--unit));padding:calc(30 * var(--unit)) 4.35%;color:white;background:linear-gradient(90deg,#031744dc,#041743a1 27%,transparent 62%),url('/skyline.jpg') center 73%/cover no-repeat #052458}
 .al-hero>span,.al-hero h1 button,.al-residents,.al-residents>span {display:flex;align-items:center}
 .al-hero>span {gap:.56em;font-weight:550;font-size:1.06em}

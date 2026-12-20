@@ -13,6 +13,6 @@
 .sign-in-dialog .stack-form label,.home-panel .stack-form label {font-size:13px}
 .sign-in-dialog .stack-form input {font-size:14px}
 .signup-progress {height:4px;background:var(--line-strong);margin:16px 0;border-radius:6px}
-.signup-progress div {background:var(--primary);height:100%;border-radius:inherit}
+.signup-progress div {background:var(--brand-gradient);height:100%;border-radius:inherit}
 .sign-in-dialog .stack-form .text-button {justify-self:center}
 .dark .stack-form select,.dark .nearby-banner select {background:#152626;color:white}

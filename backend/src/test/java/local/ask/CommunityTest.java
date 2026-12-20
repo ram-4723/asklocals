@@ -23,6 +23,11 @@ class CommunityTest {
     @Autowired MongoTemplate db;
     @Autowired ObjectMapper json;
 
+    @Test void healthChecksDatabase() throws Exception {
+        mvc.perform(get("/api/health")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("UP"));
+    }
+
     @AfterAll void clean(){
         if(db.getDb().getName().startsWith("asklocals_test_")) db.getDb().drop();
     }

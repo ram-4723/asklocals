@@ -19,7 +19,7 @@
 .al-top {position:sticky;top:0;z-index:30;background:#25272b;color:#fffaf4}
 .al-bar,.al-layout {max-width:1890px;margin:auto;display:flex;align-items:center}
 .al-bar {height:calc(80 * var(--unit));padding:0 1.55% 0 2.9%;gap:2.65%}
-.al-brand {display:flex;align-items:center;font-size:1.93em;letter-spacing:-.025em;font-weight:850;line-height:1;flex:0 0 15.8%}
+.al-brand {display:flex;align-items:center;font-family:"Baloo 2 Variable",var(--font-display);font-size:1.93em;letter-spacing:-.025em;font-weight:800;line-height:1;flex:0 0 15.8%}
 .al-brand span {color:#f3c332}
 .al-brand-mark {display:block;flex:none;width:1.55em;height:1.55em;object-fit:contain;margin:-.08em .06em 0 -.18em}
 .al-search {display:flex;align-items:center;gap:.5em;flex:1;min-width:0;height:calc(50 * var(--unit));background:#ffffff22;border-radius:.95em;padding:0 .65em 0 .88em;margin-right:2.35%}
@@ -110,6 +110,7 @@
 .al-more>button svg {width:2em;height:2em}
 .al-card h2 {font-weight:850;font-size:1.5em;letter-spacing:-.027em;line-height:1.26;margin:.22em 0 .1em}
 .al-card p {font-size:1.063em;line-height:1.48;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.al-post-pin {display:inline-flex;align-items:center;gap:.4em;margin:0 0 .45em;padding:.32em .72em;border:1px solid color-mix(in srgb,var(--blue) 18%,transparent);border-radius:2em;background:color-mix(in srgb,var(--pill) 75%,var(--paper));color:var(--blue);font-size:.82em;font-weight:750}
 .al-thumb {display:block;position:relative;float:right;margin:0 0 .3em 1em;width:16%;aspect-ratio:2.55;overflow:hidden;border-radius:1em;background:#4a302a}
 .al-thumb img,.al-thumb video {width:100%;height:100%;object-fit:cover}
 .al-thumb span {position:absolute;bottom:4px;right:5px;background:#252326df;color:white;border-radius:10px;padding:1px 8px}

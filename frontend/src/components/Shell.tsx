@@ -90,7 +90,7 @@ function Layout(){
       <button className="al-bell" aria-label={'Notifications, '+count+' unread'} onClick={()=>privatePage('/notifications')}><Bell/>{badge}</button>
       <div className="al-account">
         <button aria-label="Account menu" aria-expanded={account} onClick={()=>setAccount(!account)}>
-          {user?<Avatar initials={user.initials} color={user.avatarColor}/>:<span className="al-guest"><UserRound/></span>}<ChevronDown size={18}/>
+          {user?<Avatar initials={user.initials} color={user.avatarColor} imageUrl={user.avatarUrl}/>:<span className="al-guest"><UserRound/></span>}<ChevronDown size={18}/>
         </button>
         {account && <div className="al-popup">
           {user?<Link to={'/people/'+user.username}><UserRound/>{user.displayName}</Link>:<button onClick={openSignIn}>Sign in or register</button>}

@@ -36,6 +36,10 @@ class CommunityTest {
         return mvc.perform(post("/api/"+path).session(session).header("X-AskLocals","1")
             .contentType("application/json").content(json.writeValueAsString(body)));
     }
+    ResultActions put(MockHttpSession session,String path,Object body) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/"+path).session(session).header("X-AskLocals","1")
+            .contentType("application/json").content(json.writeValueAsString(body)));
+    }
     JsonNode result(ResultActions action) throws Exception {
         return json.readTree(action.andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
     }
@@ -171,5 +175,64 @@ class CommunityTest {
         send(alice,"friends/requests/"+eveId,Map.of()).andExpect(status().isOk());
         send(alice,"friends/requests/"+eveId+"/cancel",Map.of()).andExpect(status().isOk());
         assertTrue(result(mvc.perform(get("/api/state").session(eve))).get("friendRequests").isEmpty());
+    }
+
+    @Test void profileEditingAndPrivacyAreEnforcedByApi() throws Exception {
+        var owner=register("profile-owner");
+        var guest=new MockHttpSession();
+        mvc.perform(get("/api/profile/me").session(guest)).andExpect(status().isUnauthorized());
+        Map<String,Object> update=new HashMap<>();
+        update.put("displayName","Profile Owner");update.put("username","profile-owner-test");update.put("homeLocationId","vashi");
+        update.put("headline","Local food and transit tips");update.put("bio","I like helping people find the good places nearby.");
+        update.put("favouriteFoods",List.of("Biryani"));update.put("favouriteFoodPlaces",List.of(Map.of("name","Harbour Cafe","area","Vashi")));
+        update.put("hobbies",List.of("Photography"));update.put("interests",List.of("Food"));update.put("favouriteLocalPlaces",List.of("Central Park"));
+        update.put("languages",List.of("English","Marathi"));update.put("localKnowledge",List.of("Public transport"));
+        update.put("occupationOrStudy","Teacher");update.put("websiteUrl","");update.put("socialLinks",Map.of());
+        update.put("visibility",Map.of("bio",false,"favouriteFoods",true,"residentialLocality",false));
+        update.put("profilePublic",true);
+        var own=result(put(owner,"profile/me",update));
+        assertEquals("vashi",own.get("homeLocationId").asText());
+        assertEquals("I like helping people find the good places nearby.",own.get("bio").asText());
+        var publicView=result(mvc.perform(get("/api/profile/profile-owner-test")));
+        assertEquals("",publicView.get("bio").asText());
+        assertEquals(1,publicView.get("favouriteFoods").size());
+        assertEquals("",publicView.get("homeLocationId").asText());
+        assertEquals("",publicView.get("primaryCommunity").asText());
+        assertEquals("Navi Mumbai",publicView.get("city").asText());
+        assertFalse(publicView.get("owner").asBoolean());
+
+        update.put("profilePublic",false);
+        put(owner,"profile/me",update).andExpect(status().isOk());
+        mvc.perform(get("/api/profile/profile-owner-test")).andExpect(status().isNotFound());
+        assertFalse(result(mvc.perform(get("/api/profile/me").session(owner))).get("profilePublic").asBoolean());
+    }
+
+    @Test void questionMapPinsAndOwnerOnlyEditDelete() throws Exception {
+        var owner=register("post-owner");
+        var other=register("post-other");
+        Map<String,Object> input=new HashMap<>();
+        input.put("title","Where can I find an evening food market?");
+        input.put("body","I am looking for a place with several local food stalls.");
+        input.put("tags",List.of("food"));input.put("placeSlug","vashi");
+        input.put("location",Map.of("latitude",19.075,"longitude",72.998,"label","Vashi market"));
+        var created=result(send(owner,"questions",input));
+        String id=created.get("id").asText();
+        assertEquals("Vashi market",created.at("/location/label").asText());
+
+        Map<String,Object> changed=new HashMap<>(input);
+        changed.put("title","Where can I find an evening food market nearby?");
+        changed.put("body","I am looking for local stalls with vegetarian choices and clear timings.");
+        changed.put("tags",List.of("food","markets"));changed.put("placeSlug","sanpada");changed.put("location",null);
+        changed.put("keepMediaIds",List.of());
+        put(other,"questions/"+id,changed).andExpect(status().isForbidden());
+        var edited=result(put(owner,"questions/"+id,changed));
+        assertEquals("sanpada",edited.get("placeSlug").asText());
+        assertTrue(edited.get("location").isNull());
+        assertEquals(2,edited.get("tags").size());
+        mvc.perform(delete("/api/questions/"+id).session(other).header("X-AskLocals","1"))
+            .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/questions/"+id).session(owner).header("X-AskLocals","1"))
+            .andExpect(status().isOk());
+        assertEquals("HIDDEN",db.findById(id,Question.class).status);
     }
 }

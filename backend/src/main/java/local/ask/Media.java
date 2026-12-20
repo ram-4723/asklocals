@@ -7,6 +7,7 @@ import java.util.function.Function;
 import javax.imageio.ImageIO;
 
 import com.mongodb.client.gridfs.*;
+import com.mongodb.client.gridfs.model.GridFSUploadOptions;
 import org.bson.types.ObjectId;
 import org.springframework.core.io.AbstractResource;
 import org.springframework.core.io.Resource;
@@ -15,6 +16,7 @@ import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import jakarta.servlet.http.HttpServletRequest;
 import static org.springframework.http.HttpStatus.*;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
@@ -25,10 +27,12 @@ record Attachment(String id, String type, long size) {}
 class Media {
     private final MongoTemplate db;
     private final GridFSBucket bucket;
+    private final Accounts accounts;
+    private final HttpServletRequest request;
     private static final long MB = 1024L * 1024;
 
-    Media(MongoTemplate db) {
-        this.db=db;
+    Media(MongoTemplate db,Accounts accounts,HttpServletRequest request) {
+        this.db=db;this.accounts=accounts;this.request=request;
         bucket=GridFSBuckets.create(db.getDb(),"media");
     }
 
@@ -101,5 +105,81 @@ class Media {
         return ResponseEntity.ok().header("Cross-Origin-Resource-Policy","same-origin")
             .header("Content-Security-Policy","default-src 'none'; sandbox")
             .contentType(MediaType.parseMediaType(item.type())).body(resource);
+    }
+
+    @PostMapping(value="/api/profile/media/{slot:avatar|cover}",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    Attachment saveProfileImage(@PathVariable String slot,@RequestPart("file") MultipartFile file) {
+        Account owner=accounts.require(request);
+        if(file.isEmpty()) throw new ResponseStatusException(BAD_REQUEST,"Choose a photo first.");
+        if(file.getSize()>5*MB) throw new ResponseStatusException(PAYLOAD_TOO_LARGE,"Profile photos must be 5 MB or smaller.");
+        String type;
+        try { type=detect(file); }
+        catch(IOException error){ throw new ResponseStatusException(BAD_REQUEST,"Could not read the selected photo.",error); }
+        if(!type.startsWith("image/")) throw invalid();
+        ObjectId id;
+        try(var stream=file.getInputStream()) {
+            id=bucket.uploadFromStream(UUID.randomUUID().toString(),stream,
+                new GridFSUploadOptions().metadata(new org.bson.Document("contentType",type)));
+        }
+        catch(IOException error){ throw new ResponseStatusException(BAD_REQUEST,"Could not save the selected photo.",error); }
+        String previous="avatar".equals(slot)?owner.avatarMediaId:owner.coverMediaId;
+        if("avatar".equals(slot)) owner.avatarMediaId=id.toHexString(); else owner.coverMediaId=id.toHexString();
+        try { db.save(owner); }
+        catch(RuntimeException failure){bucket.delete(id);throw failure;}
+        removeIfUnused(previous);
+        return new Attachment(id.toHexString(),type,file.getSize());
+    }
+
+    @DeleteMapping("/api/profile/media/{slot:avatar|cover}")
+    void removeProfileImage(@PathVariable String slot) {
+        Account owner=accounts.require(request);
+        String previous="avatar".equals(slot)?owner.avatarMediaId:owner.coverMediaId;
+        if("avatar".equals(slot)) owner.avatarMediaId=null; else owner.coverMediaId=null;
+        db.save(owner);
+        removeIfUnused(previous);
+    }
+
+    @GetMapping("/api/profile/media/{id}")
+    ResponseEntity<Resource> getProfileImage(@PathVariable String id) {
+        var criteria=new org.springframework.data.mongodb.core.query.Criteria().orOperator(
+            where("avatarMediaId").is(id),where("coverMediaId").is(id));
+        Account account=db.findOne(query(criteria),Account.class);
+        if(account==null) throw new ResponseStatusException(NOT_FOUND,"Profile image unavailable.");
+        Account viewer=accounts.current(request);
+        boolean owner=viewer!=null&&viewer.id.equals(account.id);
+        ProfileDetails details=account.profileDetails==null?new ProfileDetails():account.profileDetails;
+        boolean cover=Objects.equals(account.coverMediaId,id);
+        if(!owner&&(!account.isProfilePublic()||cover&&!details.isVisible("coverImage",true)))
+            throw new ResponseStatusException(NOT_FOUND,"Profile image unavailable.");
+        if(!ObjectId.isValid(id)) throw new ResponseStatusException(NOT_FOUND,"Profile image unavailable.");
+        var missing=new ResponseStatusException(NOT_FOUND,"Profile image unavailable.");
+        var grid=bucket.find(new org.bson.Document("_id",new ObjectId(id))).first();
+        if(grid==null) throw missing;
+        var item=new Attachment(id,grid.getMetadata()==null?MediaType.APPLICATION_OCTET_STREAM_VALUE:
+            grid.getMetadata().getString("contentType"),grid.getLength());
+        Resource resource=new AbstractResource(){
+            public String getDescription(){return "Profile image "+id;}
+            public long contentLength(){return item.size();}
+            public InputStream getInputStream(){return bucket.openDownloadStream(new ObjectId(id));}
+        };
+        return ResponseEntity.ok().header("Cross-Origin-Resource-Policy","same-origin")
+            .header("Content-Security-Policy","default-src 'none'; sandbox")
+            .header("Cache-Control","private, no-store")
+            .contentType(MediaType.parseMediaType(item.type())).body(resource);
+    }
+
+    private void removeIfUnused(String id){
+        removeUnreferenced(id==null?List.of():List.of(id));
+    }
+
+    void removeUnreferenced(Collection<String> ids){
+        for(String id:new LinkedHashSet<>(ids)) {
+            if(id==null||!ObjectId.isValid(id)) continue;
+            var referenced=new org.springframework.data.mongodb.core.query.Criteria().orOperator(
+                where("avatarMediaId").is(id),where("coverMediaId").is(id),
+                where("media.id").is(id),where("answers.media.id").is(id));
+            if(!db.exists(query(referenced),Account.class)&&!db.exists(query(referenced),Question.class))
+                bucket.delete(new ObjectId(id));
+        }
     }
 }

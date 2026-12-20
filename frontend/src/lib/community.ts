@@ -23,10 +23,11 @@ export interface State {
   groups: LocalGroup[]
 }
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch('/api/' + path, body === undefined ? {} : {
-    method: 'POST', headers: body instanceof FormData ? {'X-AskLocals':'1'} : { 'Content-Type': 'application/json', 'X-AskLocals': '1' },
-    body: body instanceof FormData ? body : JSON.stringify(body),
+async function request<T>(path: string, body?: unknown, method?: 'POST'|'PUT'|'DELETE'): Promise<T> {
+  const response = await fetch('/api/' + path, method === undefined ? {} : {
+    method,
+    headers: body instanceof FormData ? {'X-AskLocals':'1'} : { 'Content-Type': 'application/json', 'X-AskLocals': '1' },
+    ...(method==='DELETE'?{}:{body: body instanceof FormData ? body : JSON.stringify(body)}),
   })
   const text = await response.text()
   if (!response.ok) {
@@ -34,7 +35,32 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
     try { message = JSON.parse(text).detail || message } catch { /* proxy response */ }
     throw new Error(message)
   }
-  return JSON.parse(text || "null")
+  return JSON.parse(text || "null") as T
+}
+
+export function loadApi<T>(path:string):Promise<T>{return request<T>(path)}
+
+function sendForm<T>(path:string,data:FormData,method:'POST'|'PUT',onProgress?:(value:number)=>void):Promise<T>{
+  return new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest()
+    xhr.open(method,'/api/'+path)
+    xhr.setRequestHeader('X-AskLocals','1')
+    xhr.upload.onprogress=event=>{if(event.lengthComputable)onProgress?.(Math.round(event.loaded*100/event.total))}
+    xhr.onerror=()=>reject(new Error('Upload failed. Check your connection and try again.'))
+    xhr.onload=()=>{
+      const text=xhr.responseText
+      if(xhr.status<200||xhr.status>=300){
+        let message=xhr.status===429?'Too many attempts. Please wait a minute.':'Could not save. Try again.'
+        try{message=JSON.parse(text).detail||message}catch{/* proxy response */}
+        reject(new Error(message));return
+      }
+      void Promise.all([
+        queryClient.invalidateQueries({queryKey:['community']}),
+        queryClient.invalidateQueries({queryKey:['profile']})
+      ]).then(()=>resolve(JSON.parse(text||'null') as T)).catch(reject)
+    }
+    xhr.send(data)
+  })
 }
 
 function selectedCommunity(data: State) {
@@ -50,13 +76,32 @@ export function useCommunity() {
 }
 
 export async function save<T = void>(path: string, body: unknown = {}): Promise<T> {
-  const result = await request<T>(path, body)
+  const result = await request<T>(path, body, 'POST')
   if(path === 'auth/logout') {
     await queryClient.resetQueries({ queryKey: ['community'] })
   } else {
     await queryClient.invalidateQueries({ queryKey: ['community'] })
   }
   return result
+}
+
+export async function update<T = void>(path:string,body:unknown):Promise<T>{
+  const result=await request<T>(path,body,'PUT')
+  await queryClient.invalidateQueries({queryKey:['community']})
+  await queryClient.invalidateQueries({queryKey:['profile']})
+  return result
+}
+
+export function uploadProfileImage(slot:'avatar'|'cover',file:File,onProgress:(value:number)=>void):Promise<void>{
+  const data=new FormData()
+  data.append('file',file)
+  return sendForm<void>('profile/media/'+slot,data,'POST',onProgress).then(()=>undefined)
+}
+
+export async function removeProfileImage(slot:'avatar'|'cover'):Promise<void>{
+  await request<void>('profile/media/'+slot,undefined,'DELETE')
+  await queryClient.invalidateQueries({queryKey:['community']})
+  await queryClient.invalidateQueries({queryKey:['profile']})
 }
 
 export function action(path: string, body = {}) {
@@ -96,7 +141,29 @@ export function publish<T = void>(path:string, post:object, files:File[]) {
   const data = new FormData()
   data.append('post',new Blob([JSON.stringify(post)],{type:'application/json'}))
   files.forEach(file=>data.append('files',file))
-  return save<T>(path,data)
+  return sendForm<T>(path,data,'POST')
+}
+
+export function publishWithProgress<T = void>(path:string,post:object,files:File[],onProgress:(value:number)=>void){
+  if(!files.length)return save<T>(path,post)
+  const data=new FormData()
+  data.append('post',new Blob([JSON.stringify(post)],{type:'application/json'}))
+  files.forEach(file=>data.append('files',file))
+  return sendForm<T>(path,data,'POST',onProgress)
+}
+
+export function editQuestion<T = void>(id:string,post:object,files:File[],onProgress:(value:number)=>void){
+  if(!files.length)return update<T>('questions/'+id,post)
+  const data=new FormData()
+  data.append('post',new Blob([JSON.stringify(post)],{type:'application/json'}))
+  files.forEach(file=>data.append('files',file))
+  return sendForm<T>('questions/'+id,data,'PUT',onProgress)
+}
+
+export async function remove(path:string):Promise<void>{
+  await request<void>(path,undefined,'DELETE')
+  await queryClient.invalidateQueries({queryKey:['community']})
+  await queryClient.invalidateQueries({queryKey:['profile']})
 }
 
 export function cityFeed(sorted:Question[], places:Place[], home:string) {

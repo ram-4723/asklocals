@@ -29,7 +29,9 @@ Run npm run lint, npm run typecheck, npm test and npm run build in frontend. For
 GET /api/state returns public profiles and visible conversations plus the current session's bookmarks, vote choices, read notifications and moderator queue where permitted. The app refreshes every 15 seconds and after changes. POST requests require X-AskLocals set to 1. Cross-origin access is disabled. Sessions expire after eight idle hours or on API restart.
 
 - /api/auth/register, /api/auth/login and /api/auth/logout manage email and password sessions.
-- /api/questions creates a question in one of the neighbourhoods in Places.java.
+- /api/profile/me reads or updates the signed-in member's profile. /api/profile/{username} returns the public profile with privacy fields filtered on the server. /api/profile/media/{avatar|cover} uploads or removes the member's own JPEG/PNG image; GET /api/profile/media/{id} serves it only while its profile visibility allows it.
+- /api/questions creates a question in one of the neighbourhoods in Places.java. A question may include an optional location object with latitude, longitude and a public label. Exact map coordinates are visible on the post, so members should pin a public place rather than a home.
+- PUT and DELETE /api/questions/{id} let only the question's author update or hide that post. Updates can keep or replace up to four attachments; removed files are deleted from GridFS once nothing references them.
 - /api/questions/{id}/answers, /comments/{answerId}, /accept/{answerId}, /vote/{targetId}/{value}, /bookmark and /reports are conversation operations under the same question prefix.
 - /api/read stores notification read status. POST /api/reports/{id}/RESOLVED hides the question. REJECTED dismisses a report. Only accounts with moderator true in MongoDB may review reports. Registration never grants this flag.
 
@@ -37,11 +39,13 @@ GET /api/state returns public profiles and visible conversations plus the curren
 
 This is a single-server development build. Spring Web provides routes and sessions, Validation checks inputs, MongoDB stores accounts, reports and versioned conversations, Spring Security Crypto hashes passwords, and Spring Boot Test provides integration testing. Browser sessions replace the proposed token flow for now. Revisit session storage and abuse controls before scaling. Replace the full feed snapshot and embedded replies with paginated queries before large deployments.
 
-Still pending are email verification and recovery, trusted moderator provisioning, profile editing, reputation rules, maps and distance search, production deployment, backups, and security and accessibility review. The design and OpenAPI files describe a future target.
+Still pending are email verification and recovery, trusted moderator provisioning, reputation rules, distance search, backups, and a fuller security and accessibility review. Map pins are attached to public questions; they do not provide GPS distance ranking.
 
 ## Photos and videos
 
 Use Add photos or videos while writing a question or answer. Text requirements still apply. Select up to four files per post, 60 MiB combined. JPEG and PNG images are limited to 10 MiB and 40 megapixels each. MP4 and WebM clips are limited to 50 MiB each. Playback depends on browser codec support. Files are public and retain original metadata. Do not share private footage or location information.
+
+Question authors can edit the text, neighbourhood, public map pin and attachments later, or delete the post. The form shows upload progress. Profile photos and covers accept JPEG or PNG up to 5 MiB after local compression.
 
 POST multipart/form-data to the question or answer endpoint with a JSON post part and repeated files parts. Text-only JSON requests still work. Uploaded bytes live in MongoDB GridFS (media.files and media.chunks). Back up these collections with questions. GET /api/media/{questionId}/{id} supports ranges and requires the attachment to belong to a visible thread. Hiding a question blocks retrieval but retains the data.
 
@@ -59,9 +63,15 @@ For You takes up to four home questions followed by one other question from the 
 
 ## Community dashboard
 
-The shared shell and home feed use the responsive community dashboard. Plus Jakarta Sans Variable is bundled from @fontsource-variable/plus-jakarta-sans so the dashboard uses a consistent, offline-available typeface. The skyline hero and topic tiles are local image assets in frontend/public.
+The shared shell and home feed use the responsive community dashboard. Plus Jakarta Sans Variable is bundled from `@fontsource-variable/plus-jakarta-sans` for the dashboard, and Baloo 2 Variable weight 800 from `@fontsource-variable/baloo-2` is used for the AskLocals wordmark. The skyline hero and topic tiles are local image assets in frontend/public.
+
+Question pins use Leaflet and the standard OpenStreetMap raster tile service. The map shows OpenStreetMap attribution. Tile availability is best effort and depends on the public service; no map provider key is required.
 
 The dashboard community switcher lets guests browse a selected neighbourhood in the current browser tab. A signed-in member can make that neighbourhood their home. For You includes public questions from the selected neighbourhood and other neighbourhoods in its city. Explore searches public questions, people and places.
+
+## Profiles
+
+Members can update their display name, username, home neighbourhood, short headline and introduction, favourite foods and food spots, hobbies, interests, languages, local places, local knowledge, work or study, website, social links, profile photo and cover. Optional profile details have server-enforced visibility settings. A member can hide the profile details page; public questions and answers remain public. Email, age, gender, saved questions and private group data are not included in the profile API. Profile activity counts come from stored questions, answers, votes and accepted answers; badges and reputation points are not fabricated.
 
 The Following feed includes followed authors and neighbourhoods and shows controls to unfollow them. Question cards link to answers and profiles and include helpful votes, saves, view counts and question options. Registration, search, community and place pages, saved questions, notifications and dark mode are available from the dashboard. The inline composer opens the same question form as Ask a Question and carries its text and attachments into the draft.
 

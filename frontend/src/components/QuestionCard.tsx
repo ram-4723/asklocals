@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Bookmark, BusFront, Check, Eye, Flag, Link2, MessageCircle, MoreHorizontal, Tag, UserPlus, Utensils } from 'lucide-react'
-import { useCommunity, action } from '../lib/community'
+import { ArrowRight, Bookmark, BusFront, Check, Eye, Flag, Link2, MapPin, MessageCircle, MoreHorizontal, Pencil, Tag, Trash2, UserPlus, Utensils } from 'lucide-react'
+import { useCommunity, action, remove } from '../lib/community'
 import { useAuth } from '../lib/auth-context'
 import { ago } from '../lib/time'
 import { VoteControl } from './VoteControl'
 import type { Question } from '../types'
 
-export function Avatar({ initials, color, size = 'normal' }: { initials: string; color: string; size?: 'small' | 'normal' | 'large' }) {
-  return <span className={'avatar avatar-'+color+' avatar-'+size} aria-hidden="true">{initials}</span>
+export function Avatar({ initials, color, size = 'normal', imageUrl }: { initials: string; color: string; size?: 'small' | 'normal' | 'large'; imageUrl?: string | null }) {
+  return <span className={'avatar avatar-'+color+' avatar-'+size} aria-hidden="true">{imageUrl&&<img src={imageUrl} alt="" onError={event=>event.currentTarget.remove()}/>}<span className="avatar-fallback">{initials}</span></span>
 }
 
 export function Follow({kind,id,label}:{kind:'place'|'person';id:string;label:string}){
@@ -51,9 +51,14 @@ export function QuestionCard({question:q}:{question:Question;index?:number}){
     try{await navigator.clipboard.writeText(url);setCopied(true)}
     catch{window.prompt('Copy this link',url)}
   }
+  async function deleteQuestion(){
+    setMenu(false)
+    if(!window.confirm('Delete this question and its attachments? This removes it from the public feed.'))return
+    try{await remove('questions/'+q.id)}catch(error){window.alert((error as Error).message)}
+  }
   return <article className="al-card">
     <div className="al-card-head">
-      <Link aria-label={'Profile of '+q.author.displayName} to={'/people/'+q.author.username}><Avatar initials={q.author.initials} color={q.author.avatarColor}/></Link>
+      <Link aria-label={'Profile of '+q.author.displayName} to={'/people/'+q.author.username}><Avatar initials={q.author.initials} color={q.author.avatarColor} imageUrl={q.author.avatarUrl}/></Link>
       <div><Link className="al-name" to={'/people/'+q.author.username}>{q.author.displayName}</Link>
         <span className="al-resident">{q.author.area}</span>
         <small>{ago(q.createdAt)} · <Link to={'/places/'+q.placeSlug}>{q.placeName}</Link></small>
@@ -62,6 +67,7 @@ export function QuestionCard({question:q}:{question:Question;index?:number}){
       <div className="al-more" ref={box}>
         <button aria-label="Question options" aria-expanded={menu} onClick={()=>{setMenu(!menu);setCopied(false)}}><MoreHorizontal/></button>
         {menu&&<div className="al-popup">
+          {user?.id===q.author.id&&<><Link to={'/q/'+q.id+'/edit'} onClick={()=>setMenu(false)}><Pencil/>Edit question</Link><button onClick={()=>void deleteQuestion()}><Trash2/>Delete question</button></>}
           <button onClick={()=>{if(user)void action('questions/'+q.id+'/bookmark');else openSignIn();setMenu(false)}}><Bookmark/>{saved?'Remove from saved':'Save question'}</button>
           <Follow kind="person" id={q.author.id} label={q.author.displayName}/>
           <Follow kind="place" id={q.placeSlug} label={q.placeName}/>
@@ -76,6 +82,7 @@ export function QuestionCard({question:q}:{question:Question;index?:number}){
     </Link>}
     <h2><Link to={href}>{q.title}</Link></h2>
     <p>{q.body}</p>
+    {q.location&&<Link className="al-post-pin" to={href}><MapPin size={14}/>{q.location.label||'View pinned place'}</Link>}
     <div className="al-card-foot">
       <VoteControl questionId={q.id} targetType="QUESTION" targetId={q.id} score={q.score}/>
       <Link to={href+'#answers'}><MessageCircle/>{q.answers.length} {q.answers.length===1?'Answer':'Answers'}</Link>

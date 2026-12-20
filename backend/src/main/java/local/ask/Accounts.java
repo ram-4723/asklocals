@@ -15,9 +15,10 @@ import static org.springframework.http.HttpStatus.*;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 import java.util.*;
+import java.time.Instant;
 
 record Person(String id, String displayName, String username, String initials, String avatarColor,
-              int reputation, boolean verifiedLocal, String area, String bio) {}
+              int reputation, boolean verifiedLocal, String area, String bio, String avatarUrl) {}
 
 @Document("users")
 class Account {
@@ -27,10 +28,22 @@ class Account {
     String home, gender;
     Integer age;
     Person profile;
+    ProfileDetails profileDetails = new ProfileDetails();
+    String avatarMediaId, coverMediaId;
+    Boolean profilePublic = true;
+    String createdAt;
+
+    boolean isProfilePublic(){ return profilePublic == null || profilePublic; }
+
     Person publicProfile(){
-        if(home!=null) return profile;
+        var details=profileDetails==null?new ProfileDetails():profileDetails;
+        boolean showBio=isProfilePublic() && details.isVisible("bio",true);
+        String avatar=isProfilePublic()&&avatarMediaId!=null?"/api/profile/media/"+avatarMediaId:null;
+        if(home!=null) return new Person(profile.id(),profile.displayName(),profile.username(),profile.initials(),
+            profile.avatarColor(),profile.reputation(),profile.verifiedLocal(),profile.area(),showBio?profile.bio():"",avatar);
         return new Person(profile.id(),profile.displayName(),profile.username(),profile.initials(),
-            profile.avatarColor(),profile.reputation(),profile.verifiedLocal(),Places.require(Places.DEFAULT).city(),profile.bio());
+            profile.avatarColor(),profile.reputation(),profile.verifiedLocal(),Places.require(Places.DEFAULT).city(),
+            showBio?profile.bio():"",avatar);
     }
     boolean moderator;
     Set<String> following=new HashSet<>();
@@ -72,13 +85,20 @@ class Accounts {
 
     @PostMapping("/home")
     void updateHome(@Valid @RequestBody Home input, HttpServletRequest request) {
-        Account account=require(request);
-        var place=Places.require(input.home());
+        setHome(require(request),input.home());
+    }
+
+    void setHome(Account account,String slug) {
+        applyHome(account,slug);
+        db.save(account);
+    }
+
+    void applyHome(Account account,String slug) {
+        var place=Places.require(slug);
         account.home=place.slug();
         var p=account.profile;
         account.profile=new Person(p.id(),p.displayName(),p.username(),p.initials(),p.avatarColor(),
-             p.reputation(),p.verifiedLocal(),place.city(),p.bio());
-        db.save(account);
+             p.reputation(),p.verifiedLocal(),place.city(),p.bio(),account.avatarMediaId==null?null:"/api/profile/media/"+account.avatarMediaId);
     }
 
     @PostMapping("/{flow:register|login}")
@@ -94,10 +114,11 @@ class Accounts {
             user.age=input.age();
             user.gender=input.gender();
             user.id = UUID.randomUUID().toString();
+            user.createdAt = Instant.now().toString();
             user.email = email;
             user.passwordHash = encoder.encode(input.password());
             user.profile = new Person(user.id,name,"local-"+user.id.substring(0,12),
-                name.substring(0,name.offsetByCodePoints(0,1)).toUpperCase(Locale.ROOT),"teal",0,false,place.city(),"");
+                name.substring(0,name.offsetByCodePoints(0,1)).toUpperCase(Locale.ROOT),"teal",0,false,place.city(),"",null);
             db.insert(user);
         } else {
             user = db.findOne(query(where("email").is(email)),Account.class);

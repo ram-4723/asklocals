@@ -1,14 +1,74 @@
 export interface Attachment { id: string; type: string; size: number }
+export interface PostLocation { latitude:number; longitude:number; label:string }
 export interface Person {
   id: string;
   username: string;
   displayName: string;
   initials: string;
   avatarColor: string;
+  avatarUrl?: string | null;
   reputation: number;
   verifiedLocal: boolean;
   area: string;
   bio: string;
+}
+
+export interface ProfilePlace { name:string; area:string }
+export type ProfileVisibility = Record<string,boolean>
+export interface ProfileStats {
+  questionsAsked:number;
+  answersGiven:number;
+  helpfulVotesReceived:number;
+  acceptedAnswers:number;
+}
+export interface ProfileView {
+  id:string;
+  username:string;
+  displayName:string;
+  initials:string;
+  avatarColor:string;
+  avatarUrl:string|null;
+  coverUrl:string|null;
+  headline:string;
+  bio:string;
+  homeLocationId:string;
+  primaryCommunity:string;
+  city:string;
+  createdAt:string|null;
+  occupationOrStudy:string;
+  favouriteFoods:string[];
+  favouriteFoodPlaces:ProfilePlace[];
+  hobbies:string[];
+  interests:string[];
+  favouriteLocalPlaces:string[];
+  languages:string[];
+  localKnowledge:string[];
+  websiteUrl:string;
+  socialLinks:Record<string,string>;
+  owner:boolean;
+  profilePublic:boolean;
+  visibility:ProfileVisibility;
+  statistics:ProfileStats|null;
+}
+
+export interface ProfileUpdate {
+  displayName:string;
+  username:string;
+  homeLocationId:string;
+  headline:string;
+  bio:string;
+  favouriteFoods:string[];
+  favouriteFoodPlaces:ProfilePlace[];
+  hobbies:string[];
+  interests:string[];
+  favouriteLocalPlaces:string[];
+  languages:string[];
+  localKnowledge:string[];
+  occupationOrStudy:string;
+  websiteUrl:string;
+  socialLinks:Record<string,string>;
+  visibility:ProfileVisibility;
+  profilePublic:boolean;
 }
 
 export interface FriendRequest {
@@ -47,7 +107,8 @@ export interface Question {
   placeName: string;
   placeSlug: string;
   distanceKm: number;
-  coordinates: [number, number];
+  coordinates?: [number, number];
+  location?: PostLocation | null;
   score: number;
   answerCount: number;
   acceptedAnswerId: string | null;

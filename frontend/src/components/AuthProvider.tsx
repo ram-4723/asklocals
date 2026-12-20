@@ -1,5 +1,5 @@
 import { LocationFields } from './Home';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useCommunity, save, action } from '../lib/community';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -9,6 +9,8 @@ import { AuthContext } from '../lib/auth-context';
 
 function SignInDialog({ onClose }: { onClose: () => void }) {
   const navigate=useNavigate()
+  const {pathname}=useLocation()
+  const composing=pathname==='/ask'||pathname.startsWith('/q/')
   const [step,setStep]=useState(0)
   const register=step>0
   const [home,setHome]=useState(useCommunity().data!.home)
@@ -25,7 +27,7 @@ function SignInDialog({ onClose }: { onClose: () => void }) {
     setError('')
     if(step===1 && !name.trim()){setError('Enter a display name.');return}
     if(step===1 || step===2){setStep(step+1);return}
-    if(step===4){onClose();navigate('/');return}
+    if(step===4){onClose();if(!composing)navigate('/');return}
     setBusy(true)
     try {
       await save(register ? 'auth/register' : 'auth/login', {email:email.trim(),password,...(register?{name:name.trim(),home,age:age?Number(age):null,gender:gender||null}:{})})
@@ -34,8 +36,8 @@ function SignInDialog({ onClose }: { onClose: () => void }) {
     finally { setBusy(false) }
   }
   return <motion.div className="dialog-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={event => event.target === event.currentTarget && onClose()}>
-    <motion.section className="dialog sign-in-dialog" role="dialog" aria-modal="true" aria-labelledby="signin-title" initial={reduce ? false : { opacity: 0, y: 12, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8 }}>
-      <button className="icon-button dialog-close" aria-label="Close sign in" onClick={onClose}><X size={18}/></button>
+    <motion.section className="dialog sign-in-dialog" role="dialog" aria-modal="true" aria-labelledby="signin-title" onKeyDown={e=>{if(e.key==='Escape')onClose()}} initial={reduce ? false : { opacity: 0, y: 12, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8 }}>
+      <button className="icon-button dialog-close" autoFocus aria-label="Close sign in" onClick={onClose}><X size={18}/></button>
       <span className="dialog-mark"><MapPin size={18}/></span>
       <p className="eyebrow">{register && step<4 ? 'STEP '+step+' OF 3' : 'ASKLOCALS'}</p>
       <h2 id="signin-title">{headings[step]}</h2><p className="muted-copy">{hints[step]}</p>
@@ -55,7 +57,7 @@ function SignInDialog({ onClose }: { onClose: () => void }) {
           </select></label>
         </>}
         {error && <p role="alert" className="form-error">{error}</p>}
-        <button className="button primary-button full-button" type="submit" disabled={busy}>{busy?'Please wait…':['Sign in','Continue','Continue','Create account','See my feed'][step]} <ArrowRight size={16}/></button>
+        <button className="button primary-button full-button" type="submit" disabled={busy}>{busy?'Please wait…':['Sign in','Continue','Continue','Create account',composing?'Continue writing':'See my feed'][step]} <ArrowRight size={16}/></button>
         {step>1 && step<4 && <button type="button" className="text-button" disabled={busy} onClick={()=>{setError('');setStep(step-1)}}>Back</button>}
       </form>
       {step<2 && <p className="demo-notice"><Sparkles size={13}/> <button className="text-button" disabled={busy} onClick={()=>{setStep(register?0:1);setError('');setPassword('')}}>{register?'Already registered? Sign in':'New here? Create an account'}</button></p>}

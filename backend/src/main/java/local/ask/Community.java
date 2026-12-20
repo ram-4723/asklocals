@@ -23,6 +23,7 @@ class Question {
     public String title,body,slug,placeSlug,placeName,acceptedAnswerId;
     public String status="OPEN", createdAt=Instant.now().toString();
     public List<String> tags;
+    public PostLocation location;
     public Person author;
     public List<Attachment> media = new ArrayList<>();
     public int viewCount;
@@ -47,6 +48,9 @@ class Answer {
 }
 
 record Comment(String id,String body,Person author,String createdAt) {}
+record PostLocation(@NotNull @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
+                    @NotNull @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude,
+                    @Size(max=120) String label) {}
 @Document("reports")
 record Report(@Id String id,String targetId,String targetTitle,String reason,String reportedBy,String createdAt,String status) {}
 
@@ -84,7 +88,23 @@ class Community {
         var u=accounts.current(request);
         var questions=db.find(query(where("status").is("OPEN")),Question.class);
         var members=db.findAll(Account.class);
+        Map<String,Account> memberById=new HashMap<>();
+        members.forEach(member->memberById.put(member.id,member));
         var people=members.stream().map(Account::publicProfile).toList();
+        // Embedded authors predate profile privacy and username changes. Rebuild their public
+        // identity at read time so an old post cannot keep exposing a field the user hid.
+        for(var question:questions){
+            Account author=question.author==null?null:memberById.get(question.author.id());
+            if(author!=null) question.author=author.publicProfile();
+            for(var answer:question.answers){
+                Account answerAuthor=answer.author==null?null:memberById.get(answer.author.id());
+                if(answerAuthor!=null) answer.author=answerAuthor.publicProfile();
+                answer.comments=answer.comments.stream().map(comment->{
+                    Account commentAuthor=comment.author()==null?null:memberById.get(comment.author().id());
+                    return commentAuthor==null?comment:new Comment(comment.id(),comment.body(),commentAuthor.publicProfile(),comment.createdAt());
+                }).toList();
+            }
+        }
         Map<String,Long> residents=new HashMap<>();
         for(var member:members) residents.merge(member.home==null?Places.DEFAULT:member.home,1L,Long::sum);
         Map<String,Integer> votes=new HashMap<>();
@@ -131,7 +151,11 @@ class Community {
     }
 
     record NewQuestion(@NotBlank @Size(min=15,max=200) String title,@NotBlank @Size(min=20,max=10000) String body,
-                       @NotNull @Size(max=5) List<@NotBlank @Size(max=40) String> tags,@NotBlank String placeSlug){}
+                       @NotNull @Size(max=5) List<@NotBlank @Size(max=40) String> tags,@NotBlank String placeSlug,
+                       @Valid PostLocation location){}
+    record EditQuestion(@NotBlank @Size(min=15,max=200) String title,@NotBlank @Size(min=20,max=10000) String body,
+                        @NotNull @Size(max=5) List<@NotBlank @Size(max=40) String> tags,@NotBlank String placeSlug,
+                        @Valid PostLocation location,@NotNull @Size(max=4) List<@NotBlank @Size(max=80) String> keepMediaIds){}
     @PostMapping(value="/questions",consumes="application/json")
     Question ask(@Valid @RequestBody NewQuestion input) {
         return askWithMedia(input,List.of());
@@ -146,10 +170,74 @@ class Community {
         q.tags=input.tags();
         q.placeSlug=input.placeSlug();
         q.placeName=Places.require(q.placeSlug).name();
+        q.location=cleanLocation(input.location());
         if(q.placeName==null || q.title.length()<15 || q.body.length()<20)
             throw new ResponseStatusException(BAD_REQUEST,"Check the place, title and details.");
         q.slug=q.title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+","-");
         return media.attach(files, items->{q.media=items; return db.insert(q);});
+    }
+
+    @PutMapping(value="/questions/{id}",consumes="application/json")
+    Question edit(@PathVariable String id,@Valid @RequestBody EditQuestion input){
+        return editWithMedia(id,input,List.of());
+    }
+
+    @PutMapping(value="/questions/{id}",consumes="multipart/form-data")
+    Question editWithMedia(@PathVariable String id,@Valid @RequestPart("post") EditQuestion input,
+                           @RequestPart(value="files",required=false) List<MultipartFile> files){
+        Account owner=user();
+        Question question=find(id);
+        if(question.author==null||!question.author.id().equals(owner.id))
+            throw new ResponseStatusException(FORBIDDEN,"Only the author can edit this question.");
+        List<MultipartFile> additions=files==null?List.of():files;
+        var keepIds=new LinkedHashSet<>(input.keepMediaIds());
+        if(keepIds.size()!=input.keepMediaIds().size()||keepIds.size()+additions.size()>4)
+            throw new ResponseStatusException(BAD_REQUEST,"Keep up to four attachments in total.");
+        if(!question.media.stream().map(Attachment::id).collect(java.util.stream.Collectors.toSet()).containsAll(keepIds))
+            throw new ResponseStatusException(BAD_REQUEST,"An attachment no longer belongs to this question.");
+        List<Attachment> old=List.copyOf(question.media);
+        List<Attachment> retained=old.stream().filter(item->keepIds.contains(item.id())).toList();
+        Place place=Places.require(input.placeSlug());
+        PostLocation location=cleanLocation(input.location());
+        question.title=input.title().strip();
+        question.body=input.body().strip();
+        question.tags=input.tags().stream().map(String::strip).map(tag->tag.toLowerCase(Locale.ROOT).replaceFirst("^#", ""))
+            .filter(tag->!tag.isBlank()).distinct().limit(5).toList();
+        question.placeSlug=place.slug();
+        question.placeName=place.name();
+        question.location=location;
+        question.slug=question.title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+","-");
+        return media.attach(additions,items->{
+            question.media=new ArrayList<>(retained);
+            question.media.addAll(items);
+            db.save(question);
+            media.removeUnreferenced(old.stream().filter(item->!keepIds.contains(item.id())).map(Attachment::id).toList());
+            return question;
+        });
+    }
+
+    private static PostLocation cleanLocation(PostLocation location){
+        if(location==null)return null;
+        if(location.latitude()==null||location.longitude()==null)
+            throw new ResponseStatusException(BAD_REQUEST,"Choose a complete map pin or remove it.");
+        String label=location.label()==null?"":location.label().strip();
+        return new PostLocation(location.latitude(),location.longitude(),label);
+    }
+
+    @DeleteMapping("/questions/{id}")
+    void deleteQuestion(@PathVariable String id){
+        Account owner=user();
+        Question question=find(id);
+        if(question.author==null||!question.author.id().equals(owner.id))
+            throw new ResponseStatusException(FORBIDDEN,"Only the author can delete this question.");
+        List<String> mediaIds=new ArrayList<>();
+        question.media.forEach(item->mediaIds.add(item.id()));
+        question.answers.forEach(answer->answer.media.forEach(item->mediaIds.add(item.id())));
+        question.media=new ArrayList<>();
+        question.answers.forEach(answer->answer.media=new ArrayList<>());
+        question.status="HIDDEN";
+        db.save(question);
+        media.removeUnreferenced(mediaIds);
     }
 
     record Text(@NotBlank @Size(min=3,max=8000) String body){}

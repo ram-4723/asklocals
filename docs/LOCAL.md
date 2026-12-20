@@ -64,3 +64,7 @@ The shared shell and home feed use the responsive community dashboard. Plus Jaka
 The dashboard community switcher lets guests browse a selected neighbourhood in the current browser tab. A signed-in member can make that neighbourhood their home. For You includes public questions from the selected neighbourhood and other neighbourhoods in its city. Explore searches public questions, people and places.
 
 The Following feed includes followed authors and neighbourhoods and shows controls to unfollow them. Question cards link to answers and profiles and include helpful votes, saves, view counts and question options. Registration, search, community and place pages, saved questions, notifications and dark mode are available from the dashboard. The inline composer opens the same question form as Ask a Question and carries its text and attachments into the draft.
+
+## Friends and groups
+
+Members can send, accept, decline or cancel friend requests and remove a friend. Private groups are created from the signed-in member and selected accepted friends. Group names, descriptions and membership are returned only to members through the signed-in state response. Group creation is limited to 30 selected friends and group names to 60 characters. Groups currently organize members and do not provide group messaging.

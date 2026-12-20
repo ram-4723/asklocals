@@ -11,6 +11,21 @@ export interface Person {
   bio: string;
 }
 
+export interface FriendRequest {
+  id: string;
+  person: Person;
+  createdAt: string;
+}
+
+export interface LocalGroup {
+  id: string;
+  name: string;
+  description: string;
+  ownerId: string;
+  members: Person[];
+  createdAt: string;
+}
+
 export interface Answer {
   media?: Attachment[];
   id: string;

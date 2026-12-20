@@ -76,7 +76,8 @@ class Community {
 
     record State(String home,Collection<Place> places,Person user,boolean moderator,List<Person> people,List<Question> questions,
                  Set<String> bookmarks,Map<String,Integer> votes,List<Report> reports,Set<String> readNotifications,
-                 Set<String> following,Map<String,Long> residents){}
+                 Set<String> following,Map<String,Long> residents,List<Person> friends,
+                 List<FriendRequestView> friendRequests,Set<String> sentFriendRequests,List<GroupSummary> groups){}
 
     @GetMapping("/state")
     State state() {
@@ -92,8 +93,23 @@ class Community {
             for(var a:q.answers) if(a.votes.containsKey(u.id)) votes.put(u.id+":ANSWER:"+a.id,a.votes.get(u.id));
         }
         boolean mod=u!=null && u.moderator;
+        List<Person> friends=u==null?List.of():u.friends.stream().map(id->db.findById(id,Account.class))
+            .filter(Objects::nonNull).map(Account::publicProfile).toList();
+        List<FriendRequestView> friendRequests=List.of();
+        Set<String> sentFriendRequests=Set.of();
+        List<GroupSummary> groups=List.of();
+        if(u!=null){
+            friendRequests=db.find(query(where("recipientId").is(u.id).and("status").is("PENDING")),FriendRequest.class)
+                .stream().map(item->{
+                    Account sender=db.findById(item.senderId,Account.class);
+                    return sender==null?null:new FriendRequestView(item.id,sender.publicProfile(),item.createdAt);
+                }).filter(Objects::nonNull).toList();
+            sentFriendRequests=db.find(query(where("senderId").is(u.id).and("status").is("PENDING")),FriendRequest.class)
+                .stream().map(item->item.recipientId).collect(java.util.stream.Collectors.toSet());
+            groups=Social.groups(db,u);
+        }
         return new State(u==null || u.home==null?Places.DEFAULT:u.home,Places.all(),u==null?null:u.publicProfile(),mod,people,questions,u==null?Set.of():u.bookmarks,
-            votes,mod?db.findAll(Report.class):List.of(),u==null?Set.of():u.read,u==null?Set.of():u.following,residents);
+            votes,mod?db.findAll(Report.class):List.of(),u==null?Set.of():u.read,u==null?Set.of():u.following,residents,friends,friendRequests,sentFriendRequests,groups);
     }
 
     @PostMapping("/follow/{kind:place|person}/{id}")

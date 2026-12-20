@@ -1,5 +1,5 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
-import type { Person, Question, Report, FeedFilters } from '../types'
+import type { Person, Question, Report, FeedFilters, FriendRequest, LocalGroup } from '../types'
 import { ago } from './time'
 
 export const queryClient = new QueryClient()
@@ -17,6 +17,10 @@ export interface State {
   bookmarks: string[]
   reports: Report[]
   readNotifications: string[]
+  friends: Person[]
+  friendRequests: FriendRequest[]
+  sentFriendRequests: string[]
+  groups: LocalGroup[]
 }
 
 async function request<T>(path: string, body?: unknown): Promise<T> {

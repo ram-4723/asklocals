@@ -34,6 +34,7 @@ class Account {
     }
     boolean moderator;
     Set<String> following=new HashSet<>();
+    Set<String> friends=new LinkedHashSet<>();
     Set<String> bookmarks = new HashSet<>(), read = new HashSet<>();
 }
 

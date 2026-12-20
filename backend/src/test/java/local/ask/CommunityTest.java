@@ -139,4 +139,37 @@ class CommunityTest {
         send(other,"auth/logout",Map.of()).andExpect(status().isOk());
         assertTrue(other.isInvalid());
     }
+
+    @Test void friendRequestsAndPrivateGroups() throws Exception {
+        var alice=register("alice-social");
+        var bob=register("bob-social");
+        var eve=register("eve-social");
+        String aliceId=alice.getAttribute("uid").toString();
+        String bobId=bob.getAttribute("uid").toString();
+        String eveId=eve.getAttribute("uid").toString();
+
+        send(alice,"friends/requests/"+bobId,Map.of()).andExpect(status().isOk());
+        send(alice,"friends/requests/"+bobId,Map.of()).andExpect(status().isConflict());
+        var bobState=result(mvc.perform(get("/api/state").session(bob)));
+        assertEquals(aliceId,bobState.at("/friendRequests/0/person/id").asText());
+        assertEquals(bobId,result(mvc.perform(get("/api/state").session(alice))).at("/sentFriendRequests/0").asText());
+        send(alice,"friends/requests/"+bobState.at("/friendRequests/0/id").asText()+"/accept",Map.of())
+            .andExpect(status().isNotFound());
+        send(bob,"friends/requests/"+bobState.at("/friendRequests/0/id").asText()+"/accept",Map.of())
+            .andExpect(status().isOk());
+        assertEquals(bobId,result(mvc.perform(get("/api/state").session(alice))).at("/friends/0/id").asText());
+
+        var group=result(send(alice,"groups",Map.of("name","Weekend food spots","description","Places to try together.","members",List.of(bobId))));
+        assertEquals(2,group.at("/members").size());
+        assertEquals(1,result(mvc.perform(get("/api/state").session(bob))).get("groups").size());
+        assertEquals(0,result(mvc.perform(get("/api/state").session(eve))).get("groups").size());
+        send(alice,"groups",Map.of("name","Not a friend group","members",List.of(eveId)))
+            .andExpect(status().isForbidden());
+
+        send(alice,"friends/"+bobId+"/remove",Map.of()).andExpect(status().isOk());
+        assertTrue(result(mvc.perform(get("/api/state").session(bob))).get("friends").isEmpty());
+        send(alice,"friends/requests/"+eveId,Map.of()).andExpect(status().isOk());
+        send(alice,"friends/requests/"+eveId+"/cancel",Map.of()).andExpect(status().isOk());
+        assertTrue(result(mvc.perform(get("/api/state").session(eve))).get("friendRequests").isEmpty());
+    }
 }

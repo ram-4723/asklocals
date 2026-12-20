@@ -71,6 +71,7 @@ function Layout(){
     {path:'/ask',name:'Ask a Question',Icon:SquarePlus},
     {path:'/notifications',name:'Notifications',Icon:Bell,private:true},
     {path:'/bookmarks',name:'Saved',Icon:Bookmark,private:true},
+    {path:'/friends',name:'Friends & Groups',Icon:Users,private:true},
   ]
   const current=location.pathname+location.search
   return <div className="al" onClick={e=>{
@@ -94,7 +95,7 @@ function Layout(){
         {account && <div className="al-popup">
           {user?<Link to={'/people/'+user.username}><UserRound/>{user.displayName}</Link>:<button onClick={openSignIn}>Sign in or register</button>}
           <Link to="/?change=1"><MapPin/>Change community</Link>
-          <Link to="/explore"><Compass/>Explore</Link><Link to="/people"><Users/>People</Link>
+          <Link to="/explore"><Compass/>Explore</Link><Link to="/people"><Users/>People</Link><Link to="/friends"><Users/>Friends & Groups</Link>
           <button onClick={()=>setDark(!dark)}>{dark?<Sun/>:<Moon/>}{dark?'Light':'Dark'} mode</button>
           {state.moderator&&<Link to="/moderation"><ShieldCheck/>Moderation</Link>}
           {user&&<button onClick={()=>{signOut();nav('/')}}><LogOut/>Sign out</button>}

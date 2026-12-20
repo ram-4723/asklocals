@@ -180,6 +180,15 @@ export function cityFeed(sorted:Question[], places:Place[], home:string) {
   return result.concat(others.slice(i))
 }
 
+export function questionsForFeed(sorted:Question[], places:Place[], home:string, tab:string, following:string[], nearby=false, area='') {
+  const city=cityFeed(sorted,places,home)
+  if(nearby) return city.filter(q=>area?q.placeSlug===area:q.placeSlug!==home)
+  if(tab==='primary') return city.filter(q=>q.placeSlug===home)
+  if(tab==='unanswered') return sorted.filter(q=>!q.answers.length)
+  if(tab==='following') return followed(sorted,following)
+  return sorted
+}
+
 export function neighbours(places: Place[], home:Place) {
   const close:Record<string,string[]>={
     'kopar-khairane':['vashi','sanpada','airoli'],

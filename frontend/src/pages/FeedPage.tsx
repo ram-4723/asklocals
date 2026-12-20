@@ -6,7 +6,7 @@ import { Avatar, Follow, QuestionCard } from '../components/QuestionCard'
 import { LocationFields } from '../components/Home'
 import { Picker } from '../components/Media'
 import { useAuth } from '../lib/auth-context'
-import { cityFeed, filterQuestions, followed, neighbours, save, useCommunity, type Place } from '../lib/community'
+import { filterQuestions, neighbours, questionsForFeed, save, useCommunity, type Place } from '../lib/community'
 
 function LocationDialog({close}:{close:()=>void}){
   const {home,places,user}=useCommunity().data!
@@ -84,10 +84,7 @@ export function FeedPage({nearby=false}:{nearby?:boolean}){
   const area=params.get('area')||''
   const around=neighbours(places,place)
   const sorted=filterQuestions(questions,{query,tag,sort:params.get('sort')==='top'?'top':'recent'})
-  const city=cityFeed(sorted,places,home)
-  const results=explore?sorted:tab==='primary'?city.filter(q=>q.placeSlug===home):
-    nearby?city.filter(q=>area?q.placeSlug===area:q.placeSlug!==home):
-    tab==='unanswered'?city.filter(q=>!q.answers.length):tab==='following'?followed(sorted,following):city
+  const results=explore?sorted:questionsForFeed(sorted,places,home,tab,following,nearby,area)
   const tabs=[
     {id:'all',name:'For You',Icon:Heart,to:'/'},
     {id:'primary',name:place.name,Icon:MapPin,to:'/?tab=primary'},
@@ -98,7 +95,7 @@ export function FeedPage({nearby=false}:{nearby?:boolean}){
   const contains=(s:string)=>s.toLowerCase().includes(query.toLowerCase())
   const count=residents[home]??0
   const active=places.find(p=>p.slug===area)??place
-  const faces=Array.from(new Map(city.filter(q=>q.placeSlug===home).map(q=>[q.author.id,q.author])).values()).slice(0,4)
+  const faces=Array.from(new Map(sorted.filter(q=>q.placeSlug===home).map(q=>[q.author.id,q.author])).values()).slice(0,4)
   return <div className="al-feed">
     {params.has('change')&&<LocationDialog close={()=>nav('/')}/>}
     <section className="al-hero">

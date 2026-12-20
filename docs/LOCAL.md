@@ -59,7 +59,7 @@ Both editors optimize selected files locally before uploading. Source limits are
 
 Kopar Khairane in Navi Mumbai is the default for guests, new members and older accounts without a saved selection. The server validates stable neighbourhood IDs and derives the city from the catalogue. POST /api/auth/home changes the signed-in member’s home. Guests can browse other places without saving them. Profiles show the city. Optional age and gender stay in the account record and are excluded from feed and profile responses.
 
-For You takes up to four home questions followed by one other question from the same city, filling gaps from either group. Sorting applies within each group. Search and place pages allow exploring outside the home city. This is browser-side personalization of public content, not an access boundary or GPS-based distance ranking.
+For You shows public questions from every city in newest-first order, so a post can reach members outside its neighbourhood. Unanswered also spans all cities. The Primary and Nearby tabs stay location-scoped, and Following shows posts from followed places and people. Search and place pages allow exploring outside the home city. This is browser-side personalization of public content, not an access boundary or GPS-based distance ranking.
 
 ## Community dashboard
 
@@ -67,7 +67,7 @@ The shared shell and home feed use the responsive community dashboard. Plus Jaka
 
 Question pins use Leaflet and the standard OpenStreetMap raster tile service. The map shows OpenStreetMap attribution. Tile availability is best effort and depends on the public service; no map provider key is required.
 
-The dashboard community switcher lets guests browse a selected neighbourhood in the current browser tab. A signed-in member can make that neighbourhood their home. For You includes public questions from the selected neighbourhood and other neighbourhoods in its city. Explore searches public questions, people and places.
+The dashboard community switcher lets guests browse a selected neighbourhood in the current browser tab. A signed-in member can make that neighbourhood their home. For You includes public questions from all supported cities. Explore searches public questions, people and places.
 
 ## Profiles
 

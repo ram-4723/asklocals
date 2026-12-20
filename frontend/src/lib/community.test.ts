@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { filterQuestions, notifications, cityFeed, followed, neighbours } from './community'
+import { filterQuestions, notifications, cityFeed, followed, neighbours, questionsForFeed } from './community'
 import { seedState } from './demo-data'
 
 it('filters without changing the cached question order', () => {
@@ -30,6 +30,15 @@ it('mixes four home posts with one city post and excludes other cities',()=>{
   expect(cityFeed(posts,places,'home').map(q=>q.id)).toEqual(['2','3','4','5','1','6'])
   expect(cityFeed(posts,places,'outside').map(q=>q.id)).toEqual(['0'])
   expect(cityFeed(posts.slice(0,2),places,'home').map(q=>q.id)).toEqual(['1'])
+})
+
+it('shows posts from every city in For You and unanswered feeds',()=>{
+  const places=[{slug:'home',name:'Home',city:'A'},{slug:'nearby',name:'Nearby',city:'A'},{slug:'far',name:'Far',city:'B'}]
+  const posts=['far','nearby','home'].map((placeSlug,i)=>({...seedState.questions[0],id:String(i),placeSlug,answers:[]}))
+  expect(questionsForFeed(posts,places,'home','all',[]).map(q=>q.id)).toEqual(['0','1','2'])
+  expect(questionsForFeed(posts,places,'home','unanswered',[]).map(q=>q.id)).toEqual(['0','1','2'])
+  expect(questionsForFeed(posts,places,'home','primary',[]).map(q=>q.id)).toEqual(['2'])
+  expect(questionsForFeed(posts,places,'home','nearby',[],true).map(q=>q.id)).toEqual(['1'])
 })
 
 it('keeps community and author follows distinct, without duplicate posts',()=>{

@@ -11,7 +11,7 @@ Warm, local, trustworthy, a little playful — "a friendly neighbour with a map"
 Verify every text pair ≥ 4.5:1 in both themes.
 
 ## Type
-Display: Plus Jakarta Sans 700/800; UI: Inter 400/500/600. Scale (rem): .75, .875, 1, 1.125, 1.25, 1.5, 2, 2.5, 3.5 (hero via `clamp()`). Line height 1.5 body, 1.15 display. Self-host fonts with `font-display: swap`, preload the display weight.
+Display: Plus Jakarta Sans 700/800; UI: Inter 400/500/600. Visible interface text has a 14px minimum, including metadata, helper copy, controls, tags and counts. Icon-only controls may visually hide their text labels when the accessible label remains available. Scale (rem): .875, 1, 1.125, 1.25, 1.5, 2, 2.5, 3.5 (hero via `clamp()`). Line height 1.5 body, 1.15 display. Self-host fonts with `font-display: swap`, preload the display weight.
 
 ## Layout
 Container 1200px; feed 680px + sidebar 320px; mobile bottom nav (Home, Nearby, Ask, Alerts, Me). 4px spacing base. Radius sm 8 / md 12 / lg 16 / xl 24 / full.

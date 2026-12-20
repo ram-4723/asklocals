@@ -7,8 +7,8 @@ import { ago } from '../lib/time'
 import { VoteControl } from './VoteControl'
 import type { Question } from '../types'
 
-export function Avatar({ initials, color, size = 'normal', imageUrl }: { initials: string; color: string; size?: 'small' | 'normal' | 'large'; imageUrl?: string | null }) {
-  return <span className={'avatar avatar-'+color+' avatar-'+size} aria-hidden="true">{imageUrl&&<img src={imageUrl} alt="" onError={event=>event.currentTarget.remove()}/>}<span className="avatar-fallback">{initials}</span></span>
+export function Avatar({ initials, color, size = 'normal', imageUrl, showInitials = true }: { initials: string; color: string; size?: 'small' | 'normal' | 'large'; imageUrl?: string | null; showInitials?: boolean }) {
+  return <span className={'avatar avatar-'+color+' avatar-'+size} aria-hidden="true">{imageUrl&&<img src={imageUrl} alt="" onError={event=>event.currentTarget.remove()}/>}{showInitials&&<span className="avatar-fallback">{initials}</span>}</span>
 }
 
 export function Follow({kind,id,label}:{kind:'place'|'person';id:string;label:string}){

@@ -3,14 +3,14 @@
 .home-line>svg,.home-line small {color:var(--primary)}
 .home-line strong,.home-line small {display:block}
 .home-line strong {font-size:16px}
-.home-line small {font-weight:800;font-size:10px;letter-spacing:.12em;margin-bottom:4px}
+.home-line small {font-weight:800;font-size:14px;letter-spacing:.12em;margin-bottom:4px}
 .home-line .text-button {margin-left:auto}
 .home-panel .stack-form {margin-top:16px}
 .home-panel p {font-size:14px}
 .stack-form select,.nearby-banner select {border:1px solid var(--line-strong);background:var(--surface,#fff);color:var(--text-strong);padding:10px;border-radius:9px;width:100%;min-width:0;font:inherit;font-size:14px}
 .stack-form select:focus-visible {outline:2px solid var(--primary)}
 .sign-in-dialog.dialog {max-height:92dvh;overflow:auto}
-.sign-in-dialog .stack-form label,.home-panel .stack-form label {font-size:13px}
+.sign-in-dialog .stack-form label,.home-panel .stack-form label {font-size:14px}
 .sign-in-dialog .stack-form input {font-size:14px}
 .signup-progress {height:4px;background:var(--line-strong);margin:16px 0;border-radius:6px}
 .signup-progress div {background:var(--brand-gradient);height:100%;border-radius:inherit}

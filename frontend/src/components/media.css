@@ -1,6 +1,6 @@
 .media-picker { margin: 16px 0; }
 .media-picker input[hidden] { display:none }
-.media-picker small {display:block; font-size:12px; line-height:1.55; opacity:.8; margin-top:8px}
+.media-picker small {display:block; font-size:14px; line-height:1.55; opacity:.8; margin-top:8px}
 .post-media {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:10px; margin:14px 0}
 .post-media > button,.preview-tile {position:relative; border:none; background:rgba(108,127,130,.1); border-radius:14px; padding:0; overflow:hidden; cursor:zoom-in}
 .post-media > video,.post-media > button img,.preview-tile :is(img,video) {display:block; width:100%; max-height:370px; object-fit:contain; border-radius:14px}

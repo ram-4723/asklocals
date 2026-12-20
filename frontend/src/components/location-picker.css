@@ -1,5 +1,5 @@
 .location-map{width:100%;min-height:180px;border:1px solid var(--line);border-radius:14px;background:#eaf0f4;z-index:0}
-.location-map .leaflet-control-attribution{font-size:10px}
+.location-map .leaflet-control-attribution{font-size:14px}
 .location-map .leaflet-control-attribution a{color:#165c9f;text-decoration:underline}
 .location-map-readonly{pointer-events:none}
 .post-location-control{align-self:stretch;display:grid;gap:12px;margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface-soft)}
@@ -7,14 +7,14 @@
 .post-location-toggle .step-icon{flex:none;margin:0}
 .post-location-toggle>span:nth-child(2){display:grid;gap:2px;flex:1}
 .post-location-toggle b{color:var(--text-strong);font-size:15px}
-.post-location-toggle small{color:var(--muted);font-size:12px}
+.post-location-toggle small{color:var(--muted);font-size:14px}
 .post-location-toggle-mark{font-size:23px;font-weight:650;color:var(--primary)}
-.post-location-copy,.post-location-hint{margin:0;color:var(--muted);font-size:13px;line-height:1.55}
+.post-location-copy,.post-location-hint{margin:0;color:var(--muted);font-size:14px;line-height:1.55}
 .post-location-details{display:flex;align-items:flex-end;gap:10px}
-.post-location-details label{flex:1;color:var(--text-strong);font-size:13px;font-weight:700}
+.post-location-details label{flex:1;color:var(--text-strong);font-size:14px;font-weight:700}
 .post-location-details input{display:block;width:100%;min-height:44px;margin-top:6px;padding:0 12px;border:1px solid var(--line-strong);border-radius:9px;background:var(--surface);font-size:15px}
 .public-place-pin{display:grid;gap:8px;margin:18px 0;padding:12px;border:1px solid var(--line);border-radius:15px;background:var(--surface-soft)}
 .public-place-pin-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}
 .public-place-pin-heading a{color:var(--primary);font-weight:750}
-.public-place-pin>small{color:var(--muted);font-size:11px}
+.public-place-pin>small{color:var(--muted);font-size:14px}
 @media(max-width:620px){.post-location-details{align-items:stretch;flex-direction:column}.post-location-details .button{width:100%}.location-map{height:240px!important}}

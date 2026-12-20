@@ -47,6 +47,19 @@ class CommunityTest {
         return (MockHttpSession)send(new MockHttpSession(),"auth/register",Map.of("password",UUID.randomUUID().toString(),
             "email",name+"@example.org","name",name,"home","vashi")).andExpect(status().isOk()).andReturn().getRequest().getSession();
     }
+    MockHttpSession member(String name) {
+        String id=UUID.randomUUID().toString();
+        String username="test-"+id.substring(0,12);
+        var profile=new org.bson.Document("_id",id).append("displayName",name).append("username",username)
+            .append("initials",name.substring(0,1).toUpperCase(Locale.ROOT)).append("avatarColor","teal")
+            .append("reputation",0).append("verifiedLocal",false).append("area","Navi Mumbai").append("bio","");
+        var account=new org.bson.Document("_id",id).append("email",name+"-"+id+"@example.org")
+            .append("home","vashi").append("profile",profile).append("profilePublic",true);
+        db.getCollection("users").insertOne(account);
+        MockHttpSession session=new MockHttpSession();
+        session.setAttribute("uid",id);
+        return session;
+    }
     @Test void mediaVisibilityAndRanges() throws Exception {
         var u=register("photo");
         var body=json.writeValueAsBytes(Map.of("title","Where is this coffee shop?","body","I took this photo near the market.","tags",List.of(),"placeSlug","mg-road"));
@@ -64,9 +77,9 @@ class CommunityTest {
         mvc.perform(get(path)).andExpect(status().isOk()).andExpect(content().bytes(image.toByteArray()));
         mvc.perform(get(path).header("Range","bytes=2-7")).andExpect(status().isPartialContent())
             .andExpect(content().bytes(Arrays.copyOfRange(image.toByteArray(),2,8)));
-        var hidden=db.findById(id,Question.class);
-        hidden.status="HIDDEN";
-        db.save(hidden);
+        var hidden=db.getCollection("questions").find(new org.bson.Document("_id",id)).first();
+        hidden.put("status","HIDDEN");
+        db.getCollection("questions").replaceOne(new org.bson.Document("_id",id),hidden);
         mvc.perform(get(path)).andExpect(status().isNotFound());
     }
 
@@ -208,8 +221,8 @@ class CommunityTest {
     }
 
     @Test void questionMapPinsAndOwnerOnlyEditDelete() throws Exception {
-        var owner=register("post-owner");
-        var other=register("post-other");
+        var owner=member("post-owner");
+        var other=member("post-other");
         Map<String,Object> input=new HashMap<>();
         input.put("title","Where can I find an evening food market?");
         input.put("body","I am looking for a place with several local food stalls.");
@@ -218,6 +231,10 @@ class CommunityTest {
         var created=result(send(owner,"questions",input));
         String id=created.get("id").asText();
         assertEquals("Vashi market",created.at("/location/label").asText());
+        send(owner,"questions/"+id+"/answers",Map.of("body","I am the author of this question."))
+            .andExpect(status().isForbidden());
+        send(other,"questions/"+id+"/answers",Map.of("body","I know the market and can share some details."))
+            .andExpect(status().isOk());
 
         Map<String,Object> changed=new HashMap<>(input);
         changed.put("title","Where can I find an evening food market nearby?");
@@ -233,6 +250,6 @@ class CommunityTest {
             .andExpect(status().isForbidden());
         mvc.perform(delete("/api/questions/"+id).session(owner).header("X-AskLocals","1"))
             .andExpect(status().isOk());
-        assertEquals("HIDDEN",db.findById(id,Question.class).status);
+        assertEquals("HIDDEN",db.getCollection("questions").find(new org.bson.Document("_id",id)).first().getString("status"));
     }
 }

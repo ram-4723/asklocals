@@ -20,15 +20,16 @@ import { cityCenter } from '../lib/locations';
 const answerSchema = z.object({ body: z.string().trim().min(20, 'Add a little more detail so the neighbour can use your answer.').max(5000) });
 type AnswerValues = z.infer<typeof answerSchema>;
 
-function AnswerComposer({ questionId, onDone }: { questionId: string; onDone: () => void }) {
+function AnswerComposer({ questionId, onDone, expanded, onToggle }: { questionId: string; onDone: () => void; expanded:boolean; onToggle:()=>void }) {
   const { user, openSignIn } = useAuth();  const form = useForm<AnswerValues>({ resolver: zodResolver(answerSchema), defaultValues: { body: '' } });
   const [optimizing,setOptimizing]=useState(false);
   const [files,setFiles]=useState<File[]>([]);
   const [uploadProgress,setUploadProgress]=useState<number|null>(null);
   const mutation = useMutation({ mutationFn: async (body: string) => publishWithProgress('questions/'+questionId+'/answers',{body},files,setUploadProgress), onSuccess: () => { setFiles([]);setUploadProgress(null);form.reset();onDone(); } });
+  if(!expanded)return <div className="answer-composer-closed"><button className="button primary-button" type="button" onClick={onToggle}><MessageCircle size={18}/> Answer this question <ArrowRight size={17}/></button><p>Share the details you know about this neighbourhood.</p></div>
   const bodyError=form.formState.errors.body?.message
   return <form className="answer-composer" onSubmit={form.handleSubmit(values => !optimizing && (user ? mutation.mutate(values.body) : openSignIn()))}>
-    <label htmlFor="answer-body" className="composer-label">Your local knowledge is welcome</label>
+    <div className="answer-composer-heading"><label htmlFor="answer-body" className="composer-label">Your local knowledge is welcome</label><button className="text-button" type="button" onClick={onToggle}>Hide answer box</button></div>
     {mutation.error && <p role="alert" className="form-error answer-composer-error">{mutation.error.message}</p>}
     <textarea id="answer-body" rows={5} aria-invalid={Boolean(bodyError)} aria-describedby={bodyError?'answer-body-error':undefined} placeholder="Share the details you wish someone had told you..." {...form.register('body')}/>
     {bodyError&&<p id="answer-body-error" role="alert" className="form-error answer-composer-error">{bodyError}</p>}
@@ -54,10 +55,12 @@ function ReportDialog({ onClose, onSubmit }: { onClose: () => void; onSubmit: (r
 
 export function QuestionPage() {
   const { id = '' } = useParams(); const navigate = useNavigate(); const { user, openSignIn } = useAuth();  const [reportOpen, setReportOpen] = useState(window.location.hash==='#report'); const [shared, setShared] = useState(false);
+  const [answerOverride,setAnswerOverride]=useState<{key:string;open:boolean}|null>(null)
   const [deleting,setDeleting]=useState(false)
   const {data,isLoading}=useCommunity()
   const question=data?.questions.find(item=>item.id===id)
-  const {hash}=useLocation()
+  const {hash,key:locationKey}=useLocation()
+  const answerOpen=answerOverride?.key===locationKey?answerOverride.open:hash==='#answer-body'
   const viewed=useRef('')
   useEffect(()=>{
     if(!question || viewed.current===id) return
@@ -65,13 +68,20 @@ export function QuestionPage() {
     void action('questions/'+id+'/view')
   },[id,question])
   useEffect(()=>{
-
-    if(hash==='#answer-body'||hash==='#answers'){
+    if(hash==='#answers'){
       const el=document.getElementById(hash.slice(1))
       el?.scrollIntoView({block:'center'})
-      if(hash==='#answer-body')el?.focus({preventScroll:true})
     }
-  },[hash,id])
+  },[hash,id,locationKey])
+  useEffect(()=>{
+    if(!answerOpen)return
+    const frame=window.requestAnimationFrame(()=>{
+      const field=document.getElementById('answer-body')
+      field?.scrollIntoView({block:'center',behavior:'smooth'})
+      field?.focus({preventScroll:true})
+    })
+    return()=>window.cancelAnimationFrame(frame)
+  },[answerOpen])
   if (isLoading) return <div className="question-page"><div className="question-skeleton"><span/><span/><span/></div></div>;
   if (!question) return <div className="empty-state question-not-found"><img src="/assets/illustrations/empty-error.svg" alt=""/><span className="eyebrow">THIS QUESTION WANDERED OFF</span><h1>We couldn’t find that conversation.</h1><Link to="/" className="button primary-button"><ArrowLeft size={15}/> Back to the neighbourhood</Link></div>;
   const canAccept = user?.id === question.author.id;
@@ -87,7 +97,13 @@ export function QuestionPage() {
   return <article className="question-page page-enter"><button className="back-link" onClick={() => navigate(-1)}><ArrowLeft size={15}/> Back to your feed</button>
     <div className="question-detail-top"><div className="question-breadcrumb"><Link to="/places">Places</Link><span>/</span><Link to={`/places/${question.placeSlug}`}>{question.placeName}</Link><span>/</span><span>Conversation</span></div><div className="detail-actions">{canManage&&<><Link className="icon-button" to={`/q/${question.id}/edit`} title="Edit question" aria-label="Edit your question"><Pencil size={17}/></Link><button className="icon-button" title="Delete question" aria-label="Delete your question" disabled={deleting} onClick={deleteOwnQuestion}><Trash2 size={17}/></button></>}<button className="icon-button" title={shared ? 'Link copied' : 'Copy question link'} aria-label={shared ? 'Link copied' : 'Copy question link'} onClick={share}><Share2 size={17}/></button><button className={`icon-button ${bookmarked ? 'saved' : ''}`} title={bookmarked ? 'Remove bookmark' : 'Save question'} aria-label={bookmarked ? 'Remove bookmark' : 'Save question'} aria-pressed={bookmarked} onClick={() => { if(!user) openSignIn(); else action('questions/'+question.id+'/bookmark'); }}><Bookmark size={17} fill={bookmarked ? 'currentColor' : 'none'}/></button><button className="icon-button" title="Report question" aria-label="Report question" onClick={() => setReportOpen(true)}><MoreHorizontal size={18}/></button></div></div>
     <div className="question-detail-layout"><div className="detail-vote"><VoteControl questionId={question.id} targetType="QUESTION" targetId={question.id} score={question.score}/></div><div className="question-detail-content"><div className="detail-place-chip"><MapPin size={14}/><Link to={`/places/${question.placeSlug}`}>{question.placeName}, {data?.places.find(p=>p.slug===question.placeSlug)?.city}</Link></div><h1>{question.title}</h1><div className="detail-author-line"><Avatar initials={question.author.initials} color={question.author.avatarColor} imageUrl={question.author.avatarUrl}/><span><Link to={`/people/${question.author.username}`}>{question.author.displayName}</Link>{question.author.verifiedLocal && <span className="detail-local"><BadgeCheck size={13}/>Local to {question.author.area}</span>}<small>Asked {ago(question.createdAt)}</small></span></div><p className="question-full-body">{question.body}</p><MediaGallery questionId={question.id} items={question.media}/>{question.location&&<PublicPlacePin location={question.location} city={data?.places.find(p=>p.slug===question.placeSlug)?.city??'Navi Mumbai'}/>}<div className="question-tags detail-tags">{question.tags.map(tag => <Link key={tag} className="tag-chip" to={`/search?q=${encodeURIComponent(tag)}`}>#{tag}</Link>)}</div><div className="question-detail-footer"><span><Clock3 size={14}/>Still open to answers</span><span><MessageCircle size={14}/>{question.answers.length} {question.answers.length === 1 ? 'answer' : 'answers'}</span><button className="text-button" onClick={() => { if (!user) { openSignIn(); return; } setReportOpen(true); }}><Flag size={13}/> Be thoughtful</button></div>
-      <section id="answers" className="answers-section"><div className="answers-heading"><div><span className="eyebrow"><span className="eyebrow-dot"/> NEIGHBOUR TO NEIGHBOUR</span><h2>{question.answers.length ? 'Answers from around here' : 'A neighbour might know'}</h2></div><span>{question.answers.length} {question.answers.length === 1 ? 'answer' : 'answers'}</span></div>{question.answers.length ? question.answers.map(answer => <AnswerCard key={answer.id} answer={answer} questionId={question.id} canAccept={canAccept} accepted={answer.accepted}/>) : <div className="answer-empty"><img src="/assets/illustrations/empty-no-questions.svg" alt=""/><div><b>This conversation is just getting started.</b><p>If you know the area, you could be the one who helps.</p></div></div>}<AnswerComposer questionId={question.id} onDone={() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })}/></section>
+      <section id="answers" className="answers-section">
+        <div className="answers-heading"><div><span className="eyebrow"><span className="eyebrow-dot"/> NEIGHBOUR TO NEIGHBOUR</span><h2>{question.answers.length ? 'Answers from around here' : 'A neighbour might know'}</h2></div><span>{question.answers.length} {question.answers.length === 1 ? 'answer' : 'answers'}</span></div>
+        {question.answers.length ? question.answers.map(answer => <AnswerCard key={answer.id} answer={answer} questionId={question.id} canAccept={canAccept} accepted={answer.accepted}/>) : <div className="answer-empty"><img src="/assets/illustrations/empty-no-questions.svg" alt=""/><div><b>This conversation is just getting started.</b><p>If you know the area, you could be the one who helps.</p></div></div>}
+        {canAccept
+          ? <div className="answer-owner-note"><p>You can’t answer your own question. Edit it to add more details.</p><Link className="button button-outline" to={`/q/${question.id}/edit`}><Pencil size={16}/> Edit question</Link></div>
+          : <AnswerComposer questionId={question.id} expanded={answerOpen} onToggle={()=>setAnswerOverride({key:locationKey,open:!answerOpen})} onDone={()=>{setAnswerOverride({key:locationKey,open:false});window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'})}}/>}
+      </section>
     </div></div>{reportOpen && <ReportDialog onClose={() => setReportOpen(false)} onSubmit={submitReport}/>}</article>;
 }
 

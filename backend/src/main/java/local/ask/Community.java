@@ -249,10 +249,13 @@ class Community {
     @PostMapping(value="/questions/{id}/answers",consumes="multipart/form-data")
     Answer answerWithMedia(@PathVariable String id,@Valid @RequestPart("post") Text input,
                            @RequestPart("files") List<MultipartFile> files) {
-        Answer a=new Answer();
-        a.author=user().publicProfile();
-        a.body=input.body().strip();
         var q=find(id);
+        Account author=user();
+        if(q.author!=null&&Objects.equals(q.author.id(),author.id))
+            throw new ResponseStatusException(FORBIDDEN,"You cannot answer your own question.");
+        Answer a=new Answer();
+        a.author=author.publicProfile();
+        a.body=input.body().strip();
         q.answers.add(a);
         return media.attach(files, items->{a.media=items; db.save(q); return a;});
     }

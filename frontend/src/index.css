@@ -668,3 +668,14 @@ kbd { padding: 2px 5px; border: 1px solid var(--line-strong); border-radius: 5px
 .group-members .avatar { width:29px; height:29px; font-size:10px; }
 .person-card > .button { margin-top:12px; }
 @media(max-width:600px){.social-section{padding:16px 13px}.social-row{align-items:flex-start;flex-wrap:wrap}.social-row>.social-actions{width:100%;padding-left:46px}.group-card{flex-wrap:wrap}.group-members{width:100%;padding-left:52px}}
+
+.question-page .answer-composer-closed,.question-page .answer-owner-note {display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:18px;padding:18px 20px;border:1px solid var(--line);border-radius:15px;background:var(--surface);box-shadow:var(--shadow-sm)}
+.question-page .answer-composer-closed > p,.question-page .answer-owner-note > p {margin:0;color:var(--muted);font-size:14px;line-height:1.5}
+.question-page .answer-composer-closed > .button,.question-page .answer-owner-note > .button {min-height:46px;font-size:15px}
+.question-page .answer-composer-heading {display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}
+.question-page .answer-composer-heading .composer-label {margin:0}
+@media(max-width:600px){
+  .question-page .answer-composer-closed,.question-page .answer-owner-note {align-items:flex-start;flex-direction:column;padding:16px 14px}
+  .question-page .answer-composer-closed > .button,.question-page .answer-owner-note > .button {width:100%}
+  .question-page .answer-composer-heading {align-items:flex-start}
+}

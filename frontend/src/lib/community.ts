@@ -4,7 +4,9 @@ import { ago } from './time'
 
 export const queryClient = new QueryClient()
 export interface Place {slug:string;name:string;city:string}
-interface State {
+export interface State {
+  following: string[]
+  residents: Record<string,number>
   places: Place[]
   home: string
   user: Person | null
@@ -31,8 +33,15 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   return JSON.parse(text || "null")
 }
 
+function selectedCommunity(data: State) {
+  if (data.user) return data
+  const temporary = sessionStorage.getItem('asklocals-guest-home')
+  return temporary && data.places.some(place => place.slug === temporary)
+    ? {...data, home:temporary} : data
+}
+
 export function useCommunity() {
-  return useQuery({ queryKey: ['community'], queryFn: () => request<State>('state'),
+  return useQuery({ queryKey: ['community'], queryFn: () => request<State>('state'), select: data => selectedCommunity(data),
     refetchInterval: 15000, staleTime: 8000, retry: 1 })
 }
 
@@ -98,4 +107,24 @@ export function cityFeed(sorted:Question[], places:Place[], home:string) {
     if(n%4===3 && others[i]) result.push(others[i++])
   }
   return result.concat(others.slice(i))
+}
+
+export function neighbours(places: Place[], home:Place) {
+  const close:Record<string,string[]>={
+    'kopar-khairane':['vashi','sanpada','airoli'],
+    vashi:['sanpada','nerul','kopar-khairane'],
+    nerul:['sanpada','belapur','vashi'],
+    sanpada:['vashi','nerul','kopar-khairane'],
+    airoli:['kopar-khairane','vashi','sanpada'],
+    belapur:['nerul','kharghar','sanpada'],
+    kharghar:['belapur','nerul','sanpada'],
+  }
+  const order=close[home.slug]??[]
+  const rank=(p:Place)=>order.includes(p.slug)?order.indexOf(p.slug):order.length
+  return places.filter(p=>p.city===home.city&&p.slug!==home.slug).sort((a,b)=>rank(a)-rank(b))
+}
+
+export function followed(questions:Question[], following:string[]){
+  const keys=new Set(following)
+  return questions.filter(q=>keys.has('place:'+q.placeSlug)||keys.has('person:'+q.author.id))
 }

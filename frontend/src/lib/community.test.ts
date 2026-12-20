@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { filterQuestions, notifications, cityFeed } from './community'
+import { filterQuestions, notifications, cityFeed, followed, neighbours } from './community'
 import { seedState } from './demo-data'
 
 it('filters without changing the cached question order', () => {
@@ -30,4 +30,15 @@ it('mixes four home posts with one city post and excludes other cities',()=>{
   expect(cityFeed(posts,places,'home').map(q=>q.id)).toEqual(['2','3','4','5','1','6'])
   expect(cityFeed(posts,places,'outside').map(q=>q.id)).toEqual(['0'])
   expect(cityFeed(posts.slice(0,2),places,'home').map(q=>q.id)).toEqual(['1'])
+})
+
+it('keeps community and author follows distinct, without duplicate posts',()=>{
+  const q=seedState.questions[0]
+  expect(followed([q],[])).toEqual([])
+  expect(followed([q],['place:'+q.placeSlug,'person:'+q.author.id])).toEqual([q])
+  expect(followed([q],['person:'+q.author.id])).toEqual([q])
+})
+it('orders the Vashi sidebar and excludes unrelated cities',()=>{
+  const places=['vashi','kopar-khairane','nerul','sanpada','outside'].map(slug=>({slug,name:slug,city:slug==='outside'?'B':'A'}))
+  expect(neighbours(places,places[0]).map(p=>p.slug)).toEqual(['sanpada','nerul','kopar-khairane'])
 })

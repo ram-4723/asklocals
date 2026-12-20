@@ -2,8 +2,8 @@ import { Picker, MediaGallery } from '../components/Media';
 import { useMutation } from '@tanstack/react-query';
 import type { Question } from '../types';
 import { useCommunity, action, publish, filterQuestions } from '../lib/community';
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -38,9 +38,24 @@ function ReportDialog({ onClose, onSubmit }: { onClose: () => void; onSubmit: (r
 }
 
 export function QuestionPage() {
-  const { id = '' } = useParams(); const navigate = useNavigate(); const { user, openSignIn } = useAuth();  const [reportOpen, setReportOpen] = useState(false); const [shared, setShared] = useState(false);
+  const { id = '' } = useParams(); const navigate = useNavigate(); const { user, openSignIn } = useAuth();  const [reportOpen, setReportOpen] = useState(window.location.hash==='#report'); const [shared, setShared] = useState(false);
   const {data,isLoading}=useCommunity()
   const question=data?.questions.find(item=>item.id===id)
+  const {hash}=useLocation()
+  const viewed=useRef('')
+  useEffect(()=>{
+    if(!question || viewed.current===id) return
+    viewed.current=id
+    void action('questions/'+id+'/view')
+  },[id,question])
+  useEffect(()=>{
+
+    if(hash==='#answer-body'||hash==='#answers'){
+      const el=document.getElementById(hash.slice(1))
+      el?.scrollIntoView({block:'center'})
+      if(hash==='#answer-body')el?.focus({preventScroll:true})
+    }
+  },[hash,id])
   if (isLoading) return <div className="question-page"><div className="question-skeleton"><span/><span/><span/></div></div>;
   if (!question) return <div className="empty-state question-not-found"><img src="/assets/illustrations/empty-error.svg" alt=""/><span className="eyebrow">THIS QUESTION WANDERED OFF</span><h1>We couldn’t find that conversation.</h1><Link to="/" className="button primary-button"><ArrowLeft size={15}/> Back to the neighbourhood</Link></div>;
   const canAccept = user?.id === question.author.id;
@@ -50,17 +65,18 @@ export function QuestionPage() {
   return <article className="question-page page-enter"><button className="back-link" onClick={() => navigate(-1)}><ArrowLeft size={15}/> Back to your feed</button>
     <div className="question-detail-top"><div className="question-breadcrumb"><Link to="/places">Places</Link><span>/</span><Link to={`/places/${question.placeSlug}`}>{question.placeName}</Link><span>/</span><span>Conversation</span></div><div className="detail-actions"><button className="icon-button" title={shared ? 'Link copied' : 'Copy question link'} aria-label={shared ? 'Link copied' : 'Copy question link'} onClick={share}><Share2 size={17}/></button><button className={`icon-button ${bookmarked ? 'saved' : ''}`} title={bookmarked ? 'Remove bookmark' : 'Save question'} aria-label={bookmarked ? 'Remove bookmark' : 'Save question'} aria-pressed={bookmarked} onClick={() => { if(!user) openSignIn(); else action('questions/'+question.id+'/bookmark'); }}><Bookmark size={17} fill={bookmarked ? 'currentColor' : 'none'}/></button><button className="icon-button" title="Report question" aria-label="Report question" onClick={() => setReportOpen(true)}><MoreHorizontal size={18}/></button></div></div>
     <div className="question-detail-layout"><div className="detail-vote"><VoteControl questionId={question.id} targetType="QUESTION" targetId={question.id} score={question.score}/></div><div className="question-detail-content"><div className="detail-place-chip"><MapPin size={14}/><Link to={`/places/${question.placeSlug}`}>{question.placeName}, {data?.places.find(p=>p.slug===question.placeSlug)?.city}</Link></div><h1>{question.title}</h1><div className="detail-author-line"><Avatar initials={question.author.initials} color={question.author.avatarColor}/><span><Link to={`/people/${question.author.username}`}>{question.author.displayName}</Link>{question.author.verifiedLocal && <span className="detail-local"><BadgeCheck size={13}/>Local to {question.author.area}</span>}<small>Asked {ago(question.createdAt)}</small></span></div><p className="question-full-body">{question.body}</p><MediaGallery questionId={question.id} items={question.media}/><div className="question-tags detail-tags">{question.tags.map(tag => <Link key={tag} className="tag-chip" to={`/search?q=${encodeURIComponent(tag)}`}>#{tag}</Link>)}</div><div className="question-detail-footer"><span><Clock3 size={14}/>Still open to answers</span><span><MessageCircle size={14}/>{question.answers.length} {question.answers.length === 1 ? 'answer' : 'answers'}</span><button className="text-button" onClick={() => { if (!user) { openSignIn(); return; } setReportOpen(true); }}><Flag size={13}/> Be thoughtful</button></div>
-      <section className="answers-section"><div className="answers-heading"><div><span className="eyebrow"><span className="eyebrow-dot"/> NEIGHBOUR TO NEIGHBOUR</span><h2>{question.answers.length ? 'Answers from around here' : 'A neighbour might know'}</h2></div><span>{question.answers.length} {question.answers.length === 1 ? 'answer' : 'answers'}</span></div>{question.answers.length ? question.answers.map(answer => <AnswerCard key={answer.id} answer={answer} questionId={question.id} canAccept={canAccept} accepted={answer.accepted}/>) : <div className="answer-empty"><img src="/assets/illustrations/empty-no-answers.svg" alt=""/><div><b>This conversation is just getting started.</b><p>If you know the area, you could be the one who helps.</p></div></div>}<AnswerComposer questionId={question.id} onDone={() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })}/></section>
+      <section id="answers" className="answers-section"><div className="answers-heading"><div><span className="eyebrow"><span className="eyebrow-dot"/> NEIGHBOUR TO NEIGHBOUR</span><h2>{question.answers.length ? 'Answers from around here' : 'A neighbour might know'}</h2></div><span>{question.answers.length} {question.answers.length === 1 ? 'answer' : 'answers'}</span></div>{question.answers.length ? question.answers.map(answer => <AnswerCard key={answer.id} answer={answer} questionId={question.id} canAccept={canAccept} accepted={answer.accepted}/>) : <div className="answer-empty"><img src="/assets/illustrations/empty-no-answers.svg" alt=""/><div><b>This conversation is just getting started.</b><p>If you know the area, you could be the one who helps.</p></div></div>}<AnswerComposer questionId={question.id} onDone={() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })}/></section>
     </div></div>{reportOpen && <ReportDialog onClose={() => setReportOpen(false)} onSubmit={submitReport}/>}</article>;
 }
 
 export function AskPage() {
+  const draft=useLocation().state as {title?:string;body?:string;tags?:string;files?:File[]}|null
   const {places,home}=useCommunity().data!
   const [params]=useSearchParams()
   const requested=places.find(p=>p.slug===params.get('place'))
   const [optimizing,setOptimizing]=useState(false);
-  const [files,setFiles]=useState<File[]>([]);
-  const navigate = useNavigate(); const { user, openSignIn } = useAuth();  const [step, setStep] = useState(1); const [chosen,setPlaceSlug]=useState(''); const placeSlug=chosen || requested?.slug || home; const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [tags, setTags] = useState(''); const [error, setError] = useState('');
+  const [files,setFiles]=useState<File[]>(draft?.files??[]);
+  const navigate = useNavigate(); const { user, openSignIn } = useAuth();  const [step, setStep] = useState(draft?2:1); const [chosen,setPlaceSlug]=useState(''); const placeSlug=chosen || requested?.slug || home; const [title, setTitle] = useState(draft?.title??''); const [body, setBody] = useState(draft?.body??''); const [tags, setTags] = useState(draft?.tags??''); const [error, setError] = useState('');
 
   const place = places.find(item => item.slug === placeSlug)!;
   const all = useCommunity().data!.questions; const duplicates = title.trim().length >= 5 ? getQuestionSuggestions(title,all) : [];

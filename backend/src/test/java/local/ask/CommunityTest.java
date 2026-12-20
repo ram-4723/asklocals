@@ -107,6 +107,14 @@ class CommunityTest {
         send(guest,"questions",input).andExpect(status().isUnauthorized());
         var id=result(send(owner,"questions",input)).get("id").asText();
         String path="questions/"+id+"/";
+        send(guest,"follow/place/vashi",Map.of()).andExpect(status().isUnauthorized());
+        send(other,"follow/place/vashi",Map.of()).andExpect(status().isOk());
+        var mine=result(mvc.perform(get("/api/state").session(other)));
+        assertEquals("place:vashi",mine.at("/following/0").asText());
+        assertTrue(mine.at("/residents/vashi").asInt()>=2);
+        send(other,"follow/place/vashi",Map.of()).andExpect(status().isOk());
+        send(other,"follow/person/"+owner.getAttribute("uid"),Map.of()).andExpect(status().isOk());
+        send(other,path+"view",Map.of()).andExpect(status().isOk());
         var answer=result(send(other,path+"answers",Map.of("body","Try the one near the park."))).get("id").asText();
         send(other,path+"accept/"+answer,Map.of()).andExpect(status().isForbidden());
         send(owner,path+"accept/"+answer,Map.of()).andExpect(status().isOk());
@@ -122,6 +130,8 @@ class CommunityTest {
         assertFalse(state.toString().contains("passwordHash"));
         var q=state.at("/questions/0");
         assertEquals(1,q.get("score").asInt());
+        assertEquals(1,q.get("viewCount").asInt());
+        assertTrue(state.get("following").isEmpty());
         assertFalse(q.has("votes"));
         assertTrue(q.at("/answers/0/accepted").asBoolean());
         assertEquals(1,q.at("/answers/0/comments").size());

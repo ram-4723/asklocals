@@ -33,6 +33,7 @@ class Account {
             profile.avatarColor(),profile.reputation(),profile.verifiedLocal(),Places.require(Places.DEFAULT).city(),profile.bio());
     }
     boolean moderator;
+    Set<String> following=new HashSet<>();
     Set<String> bookmarks = new HashSet<>(), read = new HashSet<>();
 }
 

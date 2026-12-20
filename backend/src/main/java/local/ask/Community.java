@@ -75,13 +75,17 @@ class Community {
     }
 
     record State(String home,Collection<Place> places,Person user,boolean moderator,List<Person> people,List<Question> questions,
-                 Set<String> bookmarks,Map<String,Integer> votes,List<Report> reports,Set<String> readNotifications){}
+                 Set<String> bookmarks,Map<String,Integer> votes,List<Report> reports,Set<String> readNotifications,
+                 Set<String> following,Map<String,Long> residents){}
 
     @GetMapping("/state")
     State state() {
         var u=accounts.current(request);
         var questions=db.find(query(where("status").is("OPEN")),Question.class);
-        var people=db.findAll(Account.class).stream().map(Account::publicProfile).toList();
+        var members=db.findAll(Account.class);
+        var people=members.stream().map(Account::publicProfile).toList();
+        Map<String,Long> residents=new HashMap<>();
+        for(var member:members) residents.merge(member.home==null?Places.DEFAULT:member.home,1L,Long::sum);
         Map<String,Integer> votes=new HashMap<>();
         if(u!=null) for(var q:questions){
             if(q.votes.containsKey(u.id)) votes.put(u.id+":QUESTION:"+q.id,q.votes.get(u.id));
@@ -89,7 +93,25 @@ class Community {
         }
         boolean mod=u!=null && u.moderator;
         return new State(u==null || u.home==null?Places.DEFAULT:u.home,Places.all(),u==null?null:u.publicProfile(),mod,people,questions,u==null?Set.of():u.bookmarks,
-            votes,mod?db.findAll(Report.class):List.of(),u==null?Set.of():u.read);
+            votes,mod?db.findAll(Report.class):List.of(),u==null?Set.of():u.read,u==null?Set.of():u.following,residents);
+    }
+
+    @PostMapping("/follow/{kind:place|person}/{id}")
+    void follow(@PathVariable String kind,@PathVariable String id) {
+        Account member=user();
+        if(kind.equals("place")) Places.require(id);
+        else if(member.id.equals(id) || !db.exists(query(where("_id").is(id)),Account.class))
+            throw new ResponseStatusException(BAD_REQUEST,"Choose another member.");
+        String key=kind+":"+id;
+        if(!member.following.add(key)) member.following.remove(key);
+        db.save(member);
+    }
+
+    @PostMapping("/questions/{id}/view")
+    void view(@PathVariable String id) {
+        var result=db.updateFirst(query(where("_id").is(id).and("status").is("OPEN")),
+            new org.springframework.data.mongodb.core.query.Update().inc("viewCount",1),Question.class);
+        if(result.getMatchedCount()==0) throw new ResponseStatusException(NOT_FOUND,"Question unavailable.");
     }
 
     record NewQuestion(@NotBlank @Size(min=15,max=200) String title,@NotBlank @Size(min=20,max=10000) String body,

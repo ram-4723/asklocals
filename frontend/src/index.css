@@ -679,3 +679,35 @@ kbd { padding: 2px 5px; border: 1px solid var(--line-strong); border-radius: 5px
   .question-page .answer-composer-closed > .button,.question-page .answer-owner-note > .button {width:100%}
   .question-page .answer-composer-heading {align-items:flex-start}
 }
+
+.question-page .answer-actions {gap:12px;margin-top:16px;padding-top:13px;border-top:1px solid var(--line)}
+.question-page .answer-actions .text-button {min-height:46px;padding:0 15px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--text-strong);font-size:15px;font-weight:750}
+.question-page .answer-actions .text-button:hover {border-color:var(--primary);background:var(--primary-soft);color:var(--primary)}
+.question-page .answer-actions .text-button svg {width:18px;height:18px}
+.question-page .answer-actions .accept-action {color:var(--green)}
+.question-page .answer-comment {gap:12px;margin:13px 0;padding:14px 16px;border:1px solid var(--line);border-radius:13px;background:var(--surface-soft)}
+.question-page .answer-comment .comment-rail {flex:none;width:3px}
+.question-page .comment-content {display:grid;gap:4px;min-width:0;font-size:15px;line-height:1.55}
+.question-page .comment-content b {color:var(--text-strong);font-size:14px}
+.question-page .comment-content span {color:var(--text);overflow-wrap:anywhere}
+.question-page .comment-content small {margin:0;color:var(--muted);font-size:12px}
+.question-page .comment-form {display:grid;gap:10px;margin-top:15px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface-soft)}
+.question-page .comment-form > label {color:var(--text-strong);font-size:16px;font-weight:750}
+.question-page .comment-compose {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px}
+.question-page .comment-compose textarea {width:100%;min-height:112px;resize:vertical;padding:13px 15px;border:1px solid var(--line-strong);border-radius:11px;background:var(--surface);color:var(--text);font:inherit;font-size:16px;line-height:1.55}
+.question-page .comment-compose textarea:focus {border-color:var(--primary);outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 12%,transparent)}
+.question-page .comment-submit {min-height:48px;padding:0 17px;font-size:15px}
+.question-page .answer-composer-closed {min-height:88px;gap:20px;padding:20px 24px}
+.question-page .answer-composer-closed > p {max-width:48ch;font-size:16px;text-align:right}
+.question-page .answer-composer-closed > .button {min-height:54px;padding-inline:20px;font-size:16px}
+@media(max-width:540px){
+  .question-page .answer-actions {gap:9px}
+  .question-page .answer-actions .text-button {min-height:46px;padding:0 12px;font-size:14px}
+  .question-page .answer-comment {padding:12px}
+  .question-page .comment-content {font-size:15px}
+  .question-page .comment-compose {grid-template-columns:1fr}
+  .question-page .comment-submit {width:100%;justify-content:center}
+  .question-page .answer-composer-closed {min-height:0;gap:12px;padding:18px}
+  .question-page .answer-composer-closed > p {width:100%;max-width:none;text-align:left;font-size:15px}
+  .question-page .answer-composer-closed > .button {min-height:52px;font-size:16px}
+}

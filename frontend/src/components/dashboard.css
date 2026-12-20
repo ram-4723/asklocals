@@ -45,7 +45,7 @@
 .al-popup {position:absolute;top:calc(100% + 7px);right:0;z-index:18;min-width:225px;max-width:78vw;border-radius:17px;padding:8px;background:var(--paper);color:var(--ink);box-shadow:0 8px 35px #45342a24;border:1px solid var(--line)}
 .al-popup :is(a,button) {display:flex;gap:10px;align-items:center;width:100%;padding:11px;font-size:14px;font-weight:650;text-align:left;border-radius:10px;overflow-wrap:anywhere}
 .al-popup svg,.al-suggestions svg {width:18px;height:18px}
-.al-popup :is(a,button):hover,.al-side a:not(.al-grow):hover,.al-side button:hover,.al-tabs a:not(.al-gradient):hover {background:var(--pill);color:var(--blue)}
+.al-popup :is(a,button):hover,.al-side a:hover,.al-side button:hover,.al-tabs a:not(.al-gradient):hover {background:var(--pill);color:var(--blue)}
 .al-mobile,.al-shade,.al-side nav .al-drawer-explore {display:none}
 .al-layout {align-items:flex-start;padding:calc(15 * var(--unit)) 2% 50px 1.32%;gap:1.85%}
 .al-side {flex:0 0 15.9%;position:sticky;top:calc(95 * var(--unit));max-height:calc(100dvh - 96 * var(--unit));overflow:auto;scrollbar-width:none;padding-top:calc(10 * var(--unit))}
@@ -59,12 +59,6 @@
 .al-communities a:first-of-type svg {color:var(--blue)}
 .al-communities a span {margin-left:auto;background:var(--shine);border-radius:2em;padding:.2em .74em;font-size:.84em}
 .al-communities a:first-of-type span {background:var(--gradient);color:white}
-.al-grow {display:block;min-height:calc(238 * var(--unit));position:relative;overflow:hidden;padding:calc(99 * var(--unit)) 1.4em 1.5em;color:#fff;border-radius:1.48em;background:radial-gradient(ellipse at top right,#e86a5380,transparent 53%),linear-gradient(155deg,#29272b 0%,#75443b 62%,#bd4d3d 100%)}
-.al-grow:before {position:absolute;content:"";width:130%;height:75%;bottom:-66%;left:-10%;border-radius:50%;background:linear-gradient(120deg,#f2b76b,#e86a53,#a84336);transform:rotate(-8deg)}
-.al-grow svg:first-child {position:absolute;top:5%;right:6%;width:68%;height:31%}
-.al-grow strong {display:block;font-size:1.45em;line-height:1.13;font-weight:850;letter-spacing:-.045em}
-.al-grow span {display:block;margin-top:.65em;font-size:.95em;max-width:94%;line-height:1.45}
-.al-grow svg:last-child {position:absolute;bottom:6%;right:6%;padding:.38em;border-radius:50%;width:2.08em;height:2.08em;background:var(--gradient)}
 .al-side footer {display:flex;gap:1em;flex-wrap:wrap;font-size:.78em;justify-content:center;margin:24px 0}
 .al-main {flex:1;min-width:0}
 .al-inner {max-width:1320px;margin:1.2em auto 3em}

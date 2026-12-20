@@ -113,14 +113,6 @@ function Layout(){
             <Link key={p.slug} to={'/places/'+p.slug}><MapPin/>{p.name}<span>{i===0?'Primary':'Nearby'}</span></Link>)}
           <Link to="/places"><ArrowRight/>View All</Link>
         </section>
-        <Link to="/ask" className="al-grow">
-          <svg viewBox="0 0 190 80" aria-hidden="true"><path fill="#1989ff" d="M1 72L23 62L32 70L43 47L71 56L95 35L140 65L160 47L188 72Z"/>
-          {[31,54,85,114,140].map((x,i)=><g key={x} transform={'translate('+x+','+[47,28,20,42,52][i]+')'}>
-            <path d="M0 0L18 -5V52H0Z" fill={i%2?'#5bcaff':'#2465f3'}/><path d="M18 -5L25 0V52H18Z" fill="#213fbd"/>
-            {[0,1,2,3].map(n=><path key={n} d={'M4 '+(n*8+4)+'h3m4 0h3'} stroke="#a9f6ff" strokeWidth="3"/>)}</g>)}
-          <path d="M0 73H190" stroke="#67eaff" strokeWidth="2"/><path fill="#00e1ff" fillRule="evenodd" d="M143 42Q110 5 143 2Q176 5 143 42M136 17a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/></svg>
-          <strong>Grow your<br/>local community</strong><span>Ask, answer and help your neighbours.</span><ArrowRight/>
-        </Link>
         <footer><Link to="/about">About</Link><Link to="/guidelines">Guidelines</Link><Link to="/privacy">Privacy</Link></footer>
       </aside>
       <main id="main-content" className={['/','/nearby','/search','/explore'].includes(location.pathname)?'al-main':'al-main al-inner'}><Outlet/></main>

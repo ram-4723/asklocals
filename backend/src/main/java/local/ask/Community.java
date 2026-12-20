@@ -241,13 +241,14 @@ class Community {
     }
 
     record Text(@NotBlank @Size(min=3,max=8000) String body){}
+    record AnswerText(@NotBlank @Size(min=3,max=10000) String body){}
     @PostMapping(value="/questions/{id}/answers",consumes="application/json")
-    Answer answer(@PathVariable String id,@Valid @RequestBody Text input) {
+    Answer answer(@PathVariable String id,@Valid @RequestBody AnswerText input) {
         return answerWithMedia(id,input,List.of());
     }
 
     @PostMapping(value="/questions/{id}/answers",consumes="multipart/form-data")
-    Answer answerWithMedia(@PathVariable String id,@Valid @RequestPart("post") Text input,
+    Answer answerWithMedia(@PathVariable String id,@Valid @RequestPart("post") AnswerText input,
                            @RequestPart("files") List<MultipartFile> files) {
         var q=find(id);
         Account author=user();

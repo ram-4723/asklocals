@@ -233,6 +233,8 @@ class CommunityTest {
         assertEquals("Vashi market",created.at("/location/label").asText());
         send(owner,"questions/"+id+"/answers",Map.of("body","I am the author of this question."))
             .andExpect(status().isForbidden());
+        send(other,"questions/"+id+"/answers",Map.of("body","x".repeat(10000))).andExpect(status().isOk());
+        send(other,"questions/"+id+"/answers",Map.of("body","x".repeat(10001))).andExpect(status().isBadRequest());
         send(other,"questions/"+id+"/answers",Map.of("body","I know the market and can share some details."))
             .andExpect(status().isOk());
 

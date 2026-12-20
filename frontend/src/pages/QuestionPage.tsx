@@ -17,7 +17,8 @@ import type { PostLocation } from '../types';
 import { PostLocationField, PublicPlacePin } from '../components/LocationPicker';
 import { cityCenter } from '../lib/locations';
 
-const answerSchema = z.object({ body: z.string().trim().min(20, 'Add a little more detail so the neighbour can use your answer.').max(5000) });
+const MAX_ANSWER_CHARACTERS = 10_000;
+const answerSchema = z.object({ body: z.string().trim().min(20, 'Add a little more detail so the neighbour can use your answer.').max(MAX_ANSWER_CHARACTERS, 'Answers can be no more than 10,000 characters.') });
 type AnswerValues = z.infer<typeof answerSchema>;
 
 function AnswerComposer({ questionId, onDone, expanded, onToggle }: { questionId: string; onDone: () => void; expanded:boolean; onToggle:()=>void }) {
@@ -31,7 +32,7 @@ function AnswerComposer({ questionId, onDone, expanded, onToggle }: { questionId
   return <form className="answer-composer" onSubmit={form.handleSubmit(values => !optimizing && (user ? mutation.mutate(values.body) : openSignIn()))}>
     <div className="answer-composer-heading"><label htmlFor="answer-body" className="composer-label">Your local knowledge is welcome</label><button className="text-button" type="button" onClick={onToggle}>Hide answer box</button></div>
     {mutation.error && <p role="alert" className="form-error answer-composer-error">{mutation.error.message}</p>}
-    <textarea id="answer-body" rows={5} aria-invalid={Boolean(bodyError)} aria-describedby={bodyError?'answer-body-error':undefined} placeholder="Share the details you wish someone had told you..." {...form.register('body')}/>
+    <textarea id="answer-body" rows={5} maxLength={MAX_ANSWER_CHARACTERS} aria-invalid={Boolean(bodyError)} aria-describedby={bodyError?'answer-body-error':undefined} placeholder="Share the details you wish someone had told you..." {...form.register('body')}/>
     {bodyError&&<p id="answer-body-error" role="alert" className="form-error answer-composer-error">{bodyError}</p>}
     <Picker files={files} change={setFiles} onBusy={setOptimizing} disabled={mutation.isPending}/>
     {uploadProgress!==null&&<div className="media-upload-progress" role="status"><span>Uploading attachments · {uploadProgress}%</span><progress max="100" value={uploadProgress}/></div>}

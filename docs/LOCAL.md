@@ -68,3 +68,7 @@ The Following feed includes followed authors and neighbourhoods and shows contro
 ## Friends and groups
 
 Members can send, accept, decline or cancel friend requests and remove a friend. Private groups are created from the signed-in member and selected accepted friends. Group names, descriptions and membership are returned only to members through the signed-in state response. Group creation is limited to 30 selected friends and group names to 60 characters. Groups currently organize members and do not provide group messaging.
+
+## Colour palette
+
+The dashboard uses charcoal, coral, warm cream and amber. Coral is reserved for primary actions and active accents, while charcoal text keeps contrast on the light cream surfaces. The dark theme keeps the same warm accent colours.

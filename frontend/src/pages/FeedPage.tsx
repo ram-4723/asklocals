@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, BusFront, ChevronDown, CircleHelp, Image, MapPin, MessageCircleQuestion, Pencil, Send, Sparkles, Users, Utensils, X } from 'lucide-react'
+import { ArrowRight, BusFront, ChevronDown, CircleHelp, Image, MapPin, MessageCircleQuestion, Pencil, Send, Heart, Users, Utensils, X } from 'lucide-react'
 import { motion } from 'motion/react'
 import { Avatar, Follow, QuestionCard } from '../components/QuestionCard'
 import { LocationFields } from '../components/Home'
@@ -89,7 +89,7 @@ export function FeedPage({nearby=false}:{nearby?:boolean}){
     nearby?city.filter(q=>area?q.placeSlug===area:q.placeSlug!==home):
     tab==='unanswered'?city.filter(q=>!q.answers.length):tab==='following'?followed(sorted,following):city
   const tabs=[
-    {id:'all',name:'For You',Icon:Sparkles,to:'/'},
+    {id:'all',name:'For You',Icon:Heart,to:'/'},
     {id:'primary',name:place.name,Icon:MapPin,to:'/?tab=primary'},
     {id:'nearby',name:'Nearby',Icon:Send,to:'/nearby'},
     {id:'unanswered',name:'Unanswered',Icon:CircleHelp,to:'/?tab=unanswered'},

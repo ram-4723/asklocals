@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" fill="#F0FDFA"/><rect x="45" y="55" width="110" height="80" rx="16" fill="#fff" stroke="#0F766E" stroke-width="4"/><path d="M70 135l-8 22 26-22" fill="#fff" stroke="#0F766E" stroke-width="4" stroke-linejoin="round"/><text x="100" y="112" text-anchor="middle" font-family="Arial" font-size="44" font-weight="700" fill="#F97362">?</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" role="img" aria-label="No questions yet">
+  <ellipse cx="80" cy="104" rx="52" ry="6" fill="#eeeee9"/>
+  <path d="M34 30a12 12 0 0 1 12-12h68a12 12 0 0 1 12 12v40a12 12 0 0 1 12 12H70l-18 16 3-16h-9a12 12 0 0 1-12-12z" fill="#fffdf9" stroke="#d5d3cb" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="62" cy="50" r="4.5" fill="#f6d23b"/>
+  <circle cx="80" cy="50" r="4.5" fill="#f4a91f"/>
+  <circle cx="98" cy="50" r="4.5" fill="#ec761b"/>
+</svg>

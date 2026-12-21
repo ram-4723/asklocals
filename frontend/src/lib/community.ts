@@ -24,7 +24,7 @@ export interface State {
 }
 
 async function request<T>(path: string, body?: unknown, method?: 'POST'|'PUT'|'DELETE'): Promise<T> {
-  const response = await fetch('/api/' + path, method === undefined ? {} : {
+  const response = await fetch('/api/' + path, method === undefined ? {cache:'no-store', credentials:'same-origin'} : {
     method,
     headers: body instanceof FormData ? {'X-AskLocals':'1'} : { 'Content-Type': 'application/json', 'X-AskLocals': '1' },
     ...(method==='DELETE'?{}:{body: body instanceof FormData ? body : JSON.stringify(body)}),
@@ -104,9 +104,13 @@ export async function removeProfileImage(slot:'avatar'|'cover'):Promise<void>{
   await queryClient.invalidateQueries({queryKey:['profile']})
 }
 
+export function notifyError(message:string) {
+  window.dispatchEvent(new CustomEvent('asklocals:error',{detail:message}))
+}
+
 export function action(path: string, body = {}) {
   return save(path, body).then(() => true).catch((error: Error) => {
-    window.alert(error.message)
+    notifyError(error.message)
     return false
   })
 }
@@ -129,7 +133,10 @@ export function filterQuestions(questions: Question[], filters: FeedFilters = {}
   if (filters.tag) items = items.filter(item => item.tags.includes(filters.tag!))
   if (filters.query?.trim()) {
     const tokens = filters.query.toLowerCase().trim().split(/\s+/)
-    items = items.filter(item => tokens.some(token => [item.title,item.body,...item.tags,item.placeName].join(' ').toLowerCase().includes(token)))
+    items = items.filter(item => {
+      const text = [item.title,item.body,...item.tags,item.placeName].join(' ').toLowerCase()
+      return tokens.every(token => text.includes(token))
+    })
   }
   if (filters.sort === 'top') return items.sort((a,b) => b.score - a.score)
   if (filters.sort === 'unanswered') items = items.filter(item => !item.answers.length)
@@ -189,6 +196,13 @@ export function questionsForFeed(sorted:Question[], places:Place[], home:string,
   if(tab==='unanswered') return sorted.filter(q=>!q.answers.length)
   if(tab==='following') return followed(sorted,following)
   return sorted
+}
+
+export const MAX_TITLE = 200
+
+export function cityFirst(places: Place[], home:string) {
+  const city = places.find(p=>p.slug===home)?.city
+  return [...places.filter(p=>p.city===city), ...places.filter(p=>p.city!==city)]
 }
 
 export function neighbours(places: Place[], home:Place) {

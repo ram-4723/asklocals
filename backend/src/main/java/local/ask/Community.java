@@ -29,7 +29,7 @@ class Question {
     public int viewCount;
     public List<Answer> answers = new ArrayList<>();
     @JsonIgnore public Map<String,Integer> votes = new HashMap<>();
-    public int getScore(){return votes.values().stream().mapToInt(Integer::intValue).sum();}
+    public int getScore(){return (int)votes.values().stream().filter(value->value>0).count();}
     public int getAnswerCount(){return answers.size();}
     Answer answer(String aid) {
         return answers.stream().filter(a->a.id.equals(aid)).findFirst()
@@ -44,7 +44,7 @@ class Answer {
     public boolean accepted;
     public List<Comment> comments=new ArrayList<>();
     @JsonIgnore public Map<String,Integer> votes=new HashMap<>();
-    public int getScore(){return votes.values().stream().mapToInt(Integer::intValue).sum();}
+    public int getScore(){return (int)votes.values().stream().filter(value->value>0).count();}
 }
 
 record Comment(String id,String body,Person author,String createdAt) {}
@@ -299,10 +299,11 @@ class Community {
     @PostMapping("/questions/{id}/vote/{target}/{value}")
     void vote(@PathVariable String id,@PathVariable String target,@PathVariable int value) {
         var u=user();
-        if(value!=1 && value!=-1) throw new ResponseStatusException(BAD_REQUEST,"Invalid vote.");
+        if(value!=1 && value!=-1) throw new ResponseStatusException(BAD_REQUEST,"Invalid like.");
         var q=find(id);
         var votes=id.equals(target)?q.votes:q.answer(target).votes;
-        votes.compute(u.id,(key,old)->old!=null && old==value ? null : Integer.valueOf(value));
+        if(value==1) votes.compute(u.id,(key,old)->old!=null && old==1 ? null : Integer.valueOf(1));
+        else votes.remove(u.id);
         db.save(q);
     }
 

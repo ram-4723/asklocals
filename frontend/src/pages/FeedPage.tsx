@@ -6,7 +6,7 @@ import { Avatar, Follow, QuestionCard } from '../components/QuestionCard'
 import { LocationFields } from '../components/Home'
 import { Picker } from '../components/Media'
 import { useAuth } from '../lib/auth-context'
-import { filterQuestions, neighbours, questionsForFeed, save, useCommunity, type Place } from '../lib/community'
+import { cityFirst, MAX_TITLE, filterQuestions, neighbours, questionsForFeed, save, useCommunity, type Place } from '../lib/community'
 
 function LocationDialog({close}:{close:()=>void}){
   const {home,places,user}=useCommunity().data!
@@ -49,10 +49,11 @@ function Composer({place}:{place:Place}){
   }
   return <form className="al-compose" onSubmit={ask}>
     <div className="al-compose-line">
-      <label><Pencil/><input value={title} onChange={e=>setTitle(e.target.value)} maxLength={150} aria-label="Question title" placeholder={(compact?'Ask in ':'Ask something in ')+place.name+'...'}/></label>
+      <label><Pencil/><input value={title} onChange={e=>setTitle(e.target.value)} maxLength={MAX_TITLE} aria-label="Question title" placeholder={(compact?'Ask in ':'Ask something in ')+place.name+'...'}/></label>
       <button type="button" aria-label="Attach photos or videos" aria-expanded={attach} disabled={busy} onClick={()=>setAttach(!attach)}><Image/>{files.length||null}</button>
     </div>
     <button className="al-gradient" type="submit" disabled={busy}>Ask Question <Send/></button>
+    {title.length>=180&&<small className="title-warning">Keep the question short and put details below. {title.length}/{MAX_TITLE}</small>}
     {attach&&<Picker files={files} change={setFiles} onBusy={setBusy}/>}
   </form>
 }
@@ -60,7 +61,7 @@ function Composer({place}:{place:Place}){
 function Starters({place}:{place:Place}){
   return <>{[
     {title:'Which is the best biryani place in '+place.name+'?',body:'Looking for a good biryani spot for weekend dinner. Preferably with dine-in and reasonable pricing.',tag:'Food & Dining',Icon:Utensils},
-    {title:place.city==='Navi Mumbai'?'How is the bus connectivity from '+place.name+' to IIT Powai?':'Which bus routes are most reliable from '+place.name+'?',body:'Planning to travel daily. Is it reliable and what are the best routes?',tag:'Transport',Icon:BusFront},
+    {title:place.city==='Navi Mumbai'?'How is the bus connectivity from '+place.name+' to Powai?':'Which bus routes are most reliable from '+place.name+'?',body:'Planning to travel daily. Is it reliable and what are the best routes?',tag:'Transport',Icon:BusFront},
   ].map(({title,body,tag,Icon},i)=>
     <Link className="al-card al-starter" key={title} to={'/ask?place='+place.slug} state={{title,body,tags:tag}}>
       <div className="al-card-head"><span className="al-sample"><Icon/></span><div><strong>Question idea</strong><small>{place.name} · Edit before posting</small></div><span className="al-topic"><Icon/>{tag}</span></div>
@@ -83,7 +84,7 @@ export function FeedPage({nearby=false}:{nearby?:boolean}){
   const explore=loc.pathname==='/explore'||loc.pathname==='/search'
   const area=params.get('area')||''
   const around=neighbours(places,place)
-  const sort=params.get('sort')
+  const sort=params.get('sort')??(explore?'recent':'oldest')
   const sorted=filterQuestions(questions,{query,tag,sort:sort==='top'?'top':sort==='recent'?'recent':'oldest'})
   const results=explore?sorted:questionsForFeed(sorted,places,home,tab,following,nearby,area)
   const tabs=[
@@ -117,10 +118,10 @@ export function FeedPage({nearby=false}:{nearby?:boolean}){
         {area&&<Follow kind="place" id={area} label={active.name}/>}</div>}
       {explore&&<>
         <div className="al-tools"><h2>{query?'Results for “'+query+'”':tag?'#'+tag:'Explore all communities'}</h2>
-          <select aria-label="Sort" value={sort||'oldest'} onChange={e=>{params.set('sort',e.target.value);setParams(params)}}><option value="oldest">Oldest first</option><option value="recent">Newest first</option><option value="top">Most helpful</option></select>
+          <select aria-label="Sort" value={sort} onChange={e=>{params.set('sort',e.target.value);setParams(params)}}><option value="recent">Newest first</option><option value="oldest">Oldest first</option><option value="top">Most helpful</option></select>
         </div>
         {!tag&&<div className="al-suggestions">
-          {places.filter(p=>contains(p.name+' '+p.city)).slice(0,6).map(p=><Link key={p.slug} to={'/places/'+p.slug}><MapPin/>{p.name}, {p.city}</Link>)}
+          {cityFirst(places,home).filter(p=>contains(p.name+' '+p.city)).slice(0,6).map(p=><Link key={p.slug} to={'/places/'+p.slug}><MapPin/>{p.name}, {p.city}</Link>)}
           {people.filter(p=>contains(p.displayName+' '+p.username)).slice(0,5).map(p=><Link key={p.id} to={'/people/'+p.username}><Users/>{p.displayName}</Link>)}
           <Link to="/places">All communities</Link><Link to="/people">All people</Link>
         </div>}
@@ -132,15 +133,15 @@ export function FeedPage({nearby=false}:{nearby?:boolean}){
       </div>}
       {results.map((q,i)=><QuestionCard key={q.id} question={q} index={i}/>)}
       {!results.length&&(!explore&&['all','primary'].includes(tab)?<Starters place={place}/>:
-        <div className="al-empty"><h2>{tab==='following'?'No posts from people or communities you follow yet.':tab==='unanswered'?'No unanswered questions right now.':'No questions found.'}</h2>
+        <div className="al-empty"><img width="120" alt="" src={explore?'/assets/illustrations/empty-no-results.svg':'/assets/illustrations/empty-no-questions.svg'}/><h2>{tab==='following'?'No posts from people or communities you follow yet.':tab==='unanswered'?'No unanswered questions right now.':'No questions found.'}</h2>
         <Link className="button primary-button" to={tab==='following'?'/people':'/ask?place='+active.slug}>{tab==='following'?'Find people':'Ask a question'}</Link></div>)}
     </section>
   </div>
 }
 
 export function PlaceDirectory() {
-  const {questions:all,places,residents={}}=useCommunity().data!
-  return <div className="directory-page"><span className="eyebrow"><MapPin size={13}/> PLACES PEOPLE CALL HOME</span><h1>Find your corner<br/><em>of the city.</em></h1><p className="directory-intro">Every neighbourhood has its own rhythm. Find the people, questions, and little details that make each one feel like itself.</p><div className="place-grid">{places.map((place, index) => <motion.article key={place.slug} className={`place-card ${['place-peach','place-lilac','place-mint'][index%3]}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index,6) * .04 }}><img src="/assets/illustrations/hero-map.svg" alt=""/><span className="place-card-count">{String(index + 1).padStart(2, '0')}</span><span className="place-card-zone">{place.city}</span><h2>{place.name}</h2><div className="place-card-stats"><span><MessageCircleQuestion size={14}/>{all.filter(q=>q.placeSlug===place.slug).length} conversations</span><span><Users size={14}/>{residents[place.slug]??0} locals</span></div><Link to={`/places/${place.slug}`} className="place-card-arrow" aria-label={`Explore ${place.name}`}><ArrowRight size={18}/></Link></motion.article>)}</div>
+  const {questions:all,places,home,residents={}}=useCommunity().data!
+  return <div className="directory-page"><span className="eyebrow"><MapPin size={13}/> PLACES PEOPLE CALL HOME</span><h1>Find your corner<br/><em>of the city.</em></h1><p className="directory-intro">Every neighbourhood has its own rhythm. Find the people, questions, and little details that make each one feel like itself.</p><div className="place-grid">{cityFirst(places,home).map((place, index) => <motion.article key={place.slug} className={`place-card ${['place-peach','place-lilac','place-mint'][index%3]}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index,6) * .04 }}><img src="/assets/illustrations/hero-map.svg" alt=""/><span className="place-card-count">{String(index + 1).padStart(2, '0')}</span><span className="place-card-zone">{place.city}</span><h2>{place.name}</h2><div className="place-card-stats"><span><MessageCircleQuestion size={14}/>{all.filter(q=>q.placeSlug===place.slug).length} conversations</span><span><Users size={14}/>{residents[place.slug]??0} locals</span></div><Link to={`/places/${place.slug}`} className="place-card-arrow" aria-label={`Explore ${place.name}`}><ArrowRight size={18}/></Link></motion.article>)}</div>
   </div>;
 }
 

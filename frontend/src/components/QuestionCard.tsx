@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Bookmark, BusFront, Check, Eye, Flag, Link2, MapPin, MessageCircle, MoreHorizontal, Pencil, Tag, Trash2, UserPlus, Utensils } from 'lucide-react'
-import { useCommunity, action, remove } from '../lib/community'
+import { ArrowRight, Bookmark, BusFront, Check, Eye, Flag, Link2, MapPin, MessageCircle, MoreHorizontal, Pencil, Tag, Trash2, UserRound, UserPlus, Utensils } from 'lucide-react'
+import { useCommunity, action, remove, notifyError } from '../lib/community'
 import { useAuth } from '../lib/auth-context'
 import { ago } from '../lib/time'
 import { VoteControl } from './VoteControl'
 import type { Question } from '../types'
 
 export function Avatar({ initials, color, size = 'normal', imageUrl, showInitials = true }: { initials: string; color: string; size?: 'small' | 'normal' | 'large'; imageUrl?: string | null; showInitials?: boolean }) {
-  return <span className={'avatar avatar-'+color+' avatar-'+size} aria-hidden="true">{imageUrl&&<img src={imageUrl} alt="" onError={event=>event.currentTarget.remove()}/>}{showInitials&&<span className="avatar-fallback">{initials}</span>}</span>
+  return <span className={'avatar avatar-'+color+' avatar-'+size} aria-hidden="true">{imageUrl&&<img src={imageUrl} alt="" onError={event=>event.currentTarget.remove()}/>}<span className="avatar-fallback">{showInitials?initials:<UserRound size="60%"/>}</span></span>
 }
 
 export function Follow({kind,id,label}:{kind:'place'|'person';id:string;label:string}){
@@ -54,7 +54,7 @@ export function QuestionCard({question:q}:{question:Question;index?:number}){
   async function deleteQuestion(){
     setMenu(false)
     if(!window.confirm('Delete this question and its attachments? This removes it from the public feed.'))return
-    try{await remove('questions/'+q.id)}catch(error){window.alert((error as Error).message)}
+    try{await remove('questions/'+q.id)}catch(error){notifyError((error as Error).message)}
   }
   return <article className="al-card">
     <div className="al-card-head">
@@ -87,7 +87,9 @@ export function QuestionCard({question:q}:{question:Question;index?:number}){
       <VoteControl questionId={q.id} targetType="QUESTION" targetId={q.id} score={q.score}/>
       <Link to={href+'#answers'}><MessageCircle/>{q.answers.length} {q.answers.length===1?'Answer':'Answers'}</Link>
       <span><Eye/>{q.viewCount??0} {q.viewCount===1?'view':'views'}</span>
-      <Link className="al-answer" to={href+'#answer-body'}>Answer <ArrowRight/></Link>
+      {user?.id===q.author.id
+        ? <Link className="al-answer" to={'/q/'+q.id+'/edit'}>Edit <Pencil/></Link>
+        : <Link className="al-answer" to={href+'#answer-body'}>Answer <ArrowRight/></Link>}
     </div>
   </article>
 }

@@ -167,3 +167,9 @@
   .profile-edit-actions{bottom:7px}
   .edit-question-card .ask-step{padding:18px 15px}
 }
+
+.profile-cover-complete:empty {height:clamp(64px,8vw,100px)}
+@media(max-width:720px){
+  .profile-tabs {mask-image:linear-gradient(to right,black calc(100% - 20px),transparent);padding-right:24px;scroll-padding-right:24px}
+  .profile-tabs:focus-within {mask-image:none}
+}

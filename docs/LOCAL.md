@@ -26,7 +26,7 @@ Run npm run lint, npm run typecheck, npm test and npm run build in frontend. For
 
 ## Implemented API
 
-GET /api/state returns public profiles and visible conversations plus the current session's bookmarks, vote choices, read notifications and moderator queue where permitted. The app refreshes every 15 seconds and after changes. POST requests require X-AskLocals set to 1. Cross-origin access is disabled. Sessions expire after eight idle hours or on API restart.
+GET /api/state returns public profiles and visible conversations plus the current session's bookmarks, likes, read notifications and moderator queue where permitted. The app refreshes every 15 seconds and after changes. POST requests require X-AskLocals set to 1. Cross-origin access is disabled. Spring Session stores sessions in MongoDB so API restarts preserve sign-ins. The HttpOnly cookie lasts eight hours. The server expires idle sessions after eight hours. Logout invalidates the session immediately.
 
 - /api/auth/register, /api/auth/login and /api/auth/logout manage email and password sessions.
 - /api/profile/me reads or updates the signed-in member's profile. /api/profile/{username} returns the public profile with privacy fields filtered on the server. /api/profile/media/{avatar|cover} uploads or removes the member's own JPEG/PNG image; GET /api/profile/media/{id} serves it only while its profile visibility allows it.
@@ -35,9 +35,11 @@ GET /api/state returns public profiles and visible conversations plus the curren
 - /api/questions/{id}/answers, /comments/{answerId}, /accept/{answerId}, /vote/{targetId}/{value}, /bookmark and /reports are conversation operations under the same question prefix. Only an answer's author may delete it with DELETE /api/questions/{id}/answers/{answerId}; deleting an accepted answer clears the accepted-answer marker.
 - /api/read stores notification read status. POST /api/reports/{id}/RESOLVED hides the question. REJECTED dismisses a report. Only accounts with moderator true in MongoDB may review reports. Registration never grants this flag.
 
+The vote endpoint toggles a like with 1. For older clients, -1 removes a like. Only positive entries contribute to the like count.
+
 ## Scope
 
-This is a single-server development build. Spring Web provides routes and sessions, Validation checks inputs, MongoDB stores accounts, reports and versioned conversations, Spring Security Crypto hashes passwords, and Spring Boot Test provides integration testing. Browser sessions replace the proposed token flow for now. Revisit session storage and abuse controls before scaling. Replace the full feed snapshot and embedded replies with paginated queries before large deployments.
+This is a single-server development build. Spring Web provides routes, Validation checks inputs, MongoDB stores accounts, reports and versioned conversations, Spring Security Crypto hashes passwords, and Spring Boot Test provides integration testing. Browser sessions replace the proposed token flow for now. Revisit abuse controls before scaling. Replace the full feed snapshot and embedded replies with paginated queries before large deployments.
 
 Still pending are email verification and recovery, trusted moderator provisioning, reputation rules, distance search, backups, and a fuller security and accessibility review. Map pins are attached to public questions; they do not provide GPS distance ranking.
 

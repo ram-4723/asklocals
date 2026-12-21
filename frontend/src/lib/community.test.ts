@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { filterQuestions, notifications, cityFeed, followed, neighbours, questionsForFeed } from './community'
+import { cityFirst, filterQuestions, notifications, cityFeed, followed, neighbours, questionsForFeed } from './community'
 import { seedState } from './demo-data'
 
 it('filters without changing the cached question order', () => {
@@ -60,4 +60,16 @@ it('keeps community and author follows distinct, without duplicate posts',()=>{
 it('orders the Vashi sidebar and excludes unrelated cities',()=>{
   const places=['vashi','kopar-khairane','nerul','sanpada','outside'].map(slug=>({slug,name:slug,city:slug==='outside'?'B':'A'}))
   expect(neighbours(places,places[0]).map(p=>p.slug)).toEqual(['sanpada','nerul','kopar-khairane'])
+})
+
+it('requires every search term, even when matching across fields',()=>{
+  const post={...seedState.questions[0],title:'Local buses',placeName:'Vashi',body:'Where?',tags:[]}
+  expect(filterQuestions([post],{query:'  vashi BUSES '})).toEqual([post])
+  expect(filterQuestions([post],{query:'Vashi coffee'})).toEqual([])
+})
+
+it('puts the current city first without changing catalogue order within cities',()=>{
+  const places=['B','A','B','A'].map((city,i)=>({city,slug:String(i),name:String(i)}))
+  expect(cityFirst(places,'3').map(p=>p.slug)).toEqual(['1','3','0','2'])
+  expect(places[0].slug).toBe('0')
 })

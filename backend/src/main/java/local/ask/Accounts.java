@@ -101,6 +101,15 @@ class Accounts {
              p.reputation(),p.verifiedLocal(),place.city(),p.bio(),account.avatarMediaId==null?null:"/api/profile/media/"+account.avatarMediaId);
     }
 
+    private String usernameFor(String name, String id) {
+        String base = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        if (base.isEmpty()) base = "local";
+        base = base.substring(0, Math.min(23, base.length()));
+        if (base.length() < 3 || base.equals("local") || db.exists(query(where("profile.username").is(base)), Account.class))
+            return base + "-" + id.substring(0, 6);
+        return base;
+    }
+
     @PostMapping("/{flow:register|login}")
     Person authenticate(@PathVariable String flow, @RequestBody @Valid Credentials input, HttpServletRequest request) {
         String email = input.email().strip().toLowerCase(Locale.ROOT);
@@ -117,7 +126,7 @@ class Accounts {
             user.createdAt = Instant.now().toString();
             user.email = email;
             user.passwordHash = encoder.encode(input.password());
-            user.profile = new Person(user.id,name,"local-"+user.id.substring(0,12),
+            user.profile = new Person(user.id,name,usernameFor(name,user.id),
                 name.substring(0,name.offsetByCodePoints(0,1)).toUpperCase(Locale.ROOT),"teal",0,false,place.city(),"",null);
             db.insert(user);
         } else {

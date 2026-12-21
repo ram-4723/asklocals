@@ -95,7 +95,7 @@ function AnswersPanel({questions,username}:{questions:Question[];username:string
   const answers=questions.flatMap(question=>question.answers.filter(answer=>answer.author.username===username).map(answer=>({answer,question})))
     .sort((a,b)=>Date.parse(b.answer.createdAt)-Date.parse(a.answer.createdAt))
   if(!answers.length)return <div className="profile-empty-panel"><MessageCircle size={24}/><h3>No public answers yet</h3><p>Helpful replies will appear here.</p></div>
-  return <div className="profile-answer-list">{answers.map(({answer,question})=><article key={answer.id}><div><span className="eyebrow"><MapPin size={12}/>{question.placeName}</span><Link to={`/q/${question.id}/${question.slug}`}><b>{question.title}</b></Link></div><p>{answer.body}</p><small>{ago(answer.createdAt)} · {answer.score} helpful votes{answer.accepted?' · Accepted locally':''}</small><Link className="profile-answer-open" to={`/q/${question.id}/${question.slug}`}>Open conversation <ArrowRight size={14}/></Link></article>)}</div>
+  return <div className="profile-answer-list">{answers.map(({answer,question})=><article key={answer.id}><div><span className="eyebrow"><MapPin size={12}/>{question.placeName}</span><Link to={`/q/${question.id}/${question.slug}`}><b>{question.title}</b></Link></div><p>{answer.body}</p><small>{ago(answer.createdAt)} · {answer.score} {answer.score===1?'like':'likes'}{answer.accepted?' · Accepted locally':''}</small><Link className="profile-answer-open" to={`/q/${question.id}/${question.slug}`}>Open conversation <ArrowRight size={14}/></Link></article>)}</div>
 }
 
 export function ProfilePage(){
@@ -126,7 +126,7 @@ export function ProfilePage(){
         <div className="profile-actions">{profile.owner?<Link className="button primary-button" to="/profile/edit"><Pencil size={16}/> Edit profile</Link>:<><Follow kind="person" id={profile.id} label={profile.displayName}/><FriendButton personId={profile.id} label={profile.displayName}/></>}</div>
       </div>
       {profile.bio&&<p className="profile-bio profile-bio-complete">{profile.bio}</p>}
-      {setForYou&&<div className="profile-stats profile-stats-complete"><span><b>{setForYou.questionsAsked}</b><small>Questions</small></span><span><b>{setForYou.answersGiven}</b><small>Answers</small></span><span><b>{setForYou.helpfulVotesReceived}</b><small>Helpful votes</small></span><span><b>{setForYou.acceptedAnswers}</b><small>Accepted</small></span></div>}
+      {setForYou&&<div className="profile-stats profile-stats-complete"><span><b>{setForYou.questionsAsked}</b><small>Questions</small></span><span><b>{setForYou.answersGiven}</b><small>Answers</small></span><span><b>{setForYou.helpfulVotesReceived}</b><small>Likes</small></span><span><b>{setForYou.acceptedAnswers}</b><small>Accepted</small></span></div>}
     </section>
     <div className="profile-tabs" role="tablist" aria-label="Profile sections">
       {tabs.map(([id,label])=><button role="tab" key={id} id={`profile-tab-${id}`} aria-selected={tab===id} aria-controls="profile-panel" tabIndex={tab===id?0:-1} onClick={()=>setTab(id)}>{label}</button>)}

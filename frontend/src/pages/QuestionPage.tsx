@@ -1,13 +1,13 @@
 import { Picker, MediaGallery } from '../components/Media';
 import { useMutation } from '@tanstack/react-query';
 import type { Question } from '../types';
-import { useCommunity, action, publishWithProgress, filterQuestions, remove, editQuestion } from '../lib/community';
+import { MAX_TITLE, notifyError, useCommunity, action, publishWithProgress, filterQuestions, remove, editQuestion } from '../lib/community';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { ArrowLeft, ArrowRight, BadgeCheck, Bookmark, Check, CheckCircle2, Clock3, Flag, MapPin, MessageCircle, MessageCircleQuestion, MoreHorizontal, Pencil, Share2, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BadgeCheck, Bookmark, Check, CheckCircle2, Flag, MapPin, MessageCircle, MessageCircleQuestion, MoreHorizontal, Pencil, Share2, Sparkles, Trash2, X } from 'lucide-react';
 import { Avatar } from '../components/QuestionCard';
 import { VoteControl } from '../components/VoteControl';
 import { useAuth } from '../lib/auth-context';
@@ -27,7 +27,7 @@ function AnswerComposer({ questionId, onDone, expanded, onToggle }: { questionId
   const [files,setFiles]=useState<File[]>([]);
   const [uploadProgress,setUploadProgress]=useState<number|null>(null);
   const mutation = useMutation({ mutationFn: async (body: string) => publishWithProgress('questions/'+questionId+'/answers',{body},files,setUploadProgress), onSuccess: () => { setFiles([]);setUploadProgress(null);form.reset();onDone(); } });
-  if(!expanded)return <div className="answer-composer-closed"><button className="button primary-button" type="button" onClick={onToggle}><MessageCircle size={18}/> Answer this question <ArrowRight size={17}/></button><p>Share the details you know about this neighbourhood.</p></div>
+  if(!expanded)return <div className="answer-composer-closed"><button className="button primary-button" type="button" aria-expanded="false" onClick={onToggle} onFocus={event=>{if(event.currentTarget.matches(':focus-visible'))onToggle()}}><MessageCircle size={18}/> Write your answer…</button></div>
   const bodyError=form.formState.errors.body?.message
   return <form className="answer-composer" onSubmit={form.handleSubmit(values => !optimizing && (user ? mutation.mutate(values.body) : openSignIn()))}>
     <div className="answer-composer-heading"><label htmlFor="answer-body" className="composer-label">Your local knowledge is welcome</label><button className="text-button" type="button" onClick={onToggle}>Hide answer box</button></div>
@@ -36,7 +36,7 @@ function AnswerComposer({ questionId, onDone, expanded, onToggle }: { questionId
     {bodyError&&<p id="answer-body-error" role="alert" className="form-error answer-composer-error">{bodyError}</p>}
     <Picker files={files} change={setFiles} onBusy={setOptimizing} disabled={mutation.isPending}/>
     {uploadProgress!==null&&<div className="media-upload-progress" role="status"><span>Uploading attachments · {uploadProgress}%</span><progress max="100" value={uploadProgress}/></div>}
-    <div className="composer-foot"><span className="composer-guidance"><Sparkles size={16}/> Helpful answers are kind, specific, and from experience.</span>
+    <div className="composer-foot"><span className="composer-guidance">Helpful answers are kind, specific, and from experience.</span>
       <button className="button primary-button" type="submit" disabled={optimizing||mutation.isPending}>{mutation.isPending ? 'Sharing…' : 'Share your answer'} <ArrowRight size={17}/></button>
     </div>
   </form>;
@@ -52,16 +52,15 @@ function AnswerCard({ answer, questionId, canAccept, accepted }: { answer: Answe
   const deleteOwnAnswer=async()=>{
     if(!isAnswerAuthor||deleting||!window.confirm('Delete this answer and its attachments?'))return
     setDeleting(true)
-    try{await remove('questions/'+questionId+'/answers/'+answer.id)}catch(error){window.alert((error as Error).message)}finally{setDeleting(false)}
+    try{await remove('questions/'+questionId+'/answers/'+answer.id)}catch(error){notifyError((error as Error).message)}finally{setDeleting(false)}
   }
   return <article className={`answer-card ${accepted ? 'accepted-answer' : ''}`}>
     <div className="answer-main">
       <div className="answer-author-row"><Avatar initials={answer.author.initials} color={answer.author.avatarColor} imageUrl={answer.author.avatarUrl}/><div><Link to={`/people/${answer.author.username}`} className="answer-author-name">{answer.author.displayName}</Link><span className="answer-author-detail">{answer.author.verifiedLocal && <><BadgeCheck size={13}/>Local to {answer.author.area}</>}<span>·</span>{ago(answer.createdAt)}</span></div>{accepted && <span className="accepted-badge"><CheckCircle2 size={15}/>Accepted locally</span>}</div>
       <p className="answer-body">{answer.body}</p>
       <MediaGallery questionId={questionId} items={answer.media}/>
-      <div className="answer-vote-row"><VoteControl questionId={questionId} targetType="ANSWER" targetId={answer.id} score={answer.score}/></div>
+      <div className="answer-actions"><VoteControl questionId={questionId} targetType="ANSWER" targetId={answer.id} score={answer.score}/><button className="text-button" type="button" aria-expanded={commenting} aria-controls={commentInputId} onClick={() => setCommenting(value => !value)}><MessageCircle size={18}/> Add a comment</button>{canAccept && !accepted && <button className="text-button accept-action" type="button" onClick={accept}><Check size={17}/> Mark as helpful</button>}{isAnswerAuthor&&<button className="answer-delete-button" type="button" disabled={deleting} onClick={deleteOwnAnswer}><Trash2 size={17}/>{deleting?'Deleting answer…':'Delete answer'}</button>}</div>
       {answer.comments.map(item => <div className="answer-comment" key={item.id}><span className="comment-rail"/><div className="comment-content"><b>{item.author.displayName}</b><span>{item.body}</span><small>{ago(item.createdAt)}</small></div></div>)}
-      <div className="answer-actions"><button className="text-button" type="button" aria-expanded={commenting} aria-controls={commentInputId} onClick={() => setCommenting(value => !value)}><MessageCircle size={18}/> Add a comment</button>{canAccept && !accepted && <button className="text-button accept-action" type="button" onClick={accept}><Check size={17}/> Mark as helpful</button>}{isAnswerAuthor&&<button className="answer-delete-button" type="button" disabled={deleting} onClick={deleteOwnAnswer}><Trash2 size={17}/>{deleting?'Deleting answer…':'Delete answer'}</button>}</div>
       {commenting && <form className="comment-form" onSubmit={submitComment}><label htmlFor={commentInputId}>Your comment</label><div className="comment-compose"><textarea id={commentInputId} rows={3} placeholder="Share a thoughtful reply..." value={comment} onChange={event => setComment(event.target.value)}/><button className="button primary-button comment-submit" type="submit">Post comment <ArrowRight size={18}/></button></div></form>}
     </div>
   </article>;
@@ -73,7 +72,7 @@ function ReportDialog({ onClose, onSubmit }: { onClose: () => void; onSubmit: (r
 }
 
 export function QuestionPage() {
-  const { id = '' } = useParams(); const navigate = useNavigate(); const { user, openSignIn } = useAuth();  const [reportOpen, setReportOpen] = useState(window.location.hash==='#report'); const [shared, setShared] = useState(false);
+  const { id = '' } = useParams(); const navigate = useNavigate(); const { user, openSignIn } = useAuth();  const [options,setOptions]=useState(false); const [reportOpen, setReportOpen] = useState(window.location.hash==='#report'); const [shared, setShared] = useState(false);
   const [answerOverride,setAnswerOverride]=useState<{key:string;open:boolean}|null>(null)
   const [deleting,setDeleting]=useState(false)
   const {data,isLoading}=useCommunity()
@@ -102,19 +101,19 @@ export function QuestionPage() {
     return()=>window.cancelAnimationFrame(frame)
   },[answerOpen])
   if (isLoading) return <div className="question-page"><div className="question-skeleton"><span/><span/><span/></div></div>;
-  if (!question) return <div className="empty-state question-not-found"><img src="/assets/illustrations/empty-error.svg" alt=""/><span className="eyebrow">THIS QUESTION WANDERED OFF</span><h1>We couldn’t find that conversation.</h1><Link to="/" className="button primary-button"><ArrowLeft size={15}/> Back to the neighbourhood</Link></div>;
+  if (!question) return <div className="empty-state question-not-found"><img src="/assets/illustrations/empty-no-results.svg" alt=""/><h1>We couldn’t find that conversation.</h1><Link to="/" className="button primary-button"><ArrowLeft size={15}/> Back to the neighbourhood</Link></div>;
   const canAccept = user?.id === question.author.id;
   const canManage = canAccept;
   const deleteOwnQuestion=async()=>{
     if(!canManage||deleting||!window.confirm('Delete this question and its attachments? This removes it from the public feed.'))return
     setDeleting(true)
-    try{await remove('questions/'+question.id);navigate('/')}catch(error){window.alert((error as Error).message)}finally{setDeleting(false)}
+    try{await remove('questions/'+question.id);navigate('/')}catch(error){notifyError((error as Error).message)}finally{setDeleting(false)}
   }
   const submitReport = (reason: string) => { if (!user) { setReportOpen(false); openSignIn(); return; } action('questions/'+question.id+'/reports',{body:reason}); setReportOpen(false);  };
-  const share = async () => { try { await navigator.clipboard.writeText(window.location.href); setShared(true); window.setTimeout(() => setShared(false), 1800); } catch { setShared(false); } };
+  const share = async () => { try { await navigator.clipboard.writeText(window.location.href); setShared(true); window.setTimeout(() => setShared(false), 1800); } catch { notifyError('Could not copy the link. Copy it from the address bar.'); } };
   const bookmarked = data?.bookmarks.includes(question.id) ?? false;
   return <article className="question-page page-enter"><button className="back-link" onClick={() => navigate(-1)}><ArrowLeft size={15}/> Back to your feed</button>
-    <div className="question-detail-top"><div className="question-breadcrumb"><Link to="/places">Places</Link><span>/</span><Link to={`/places/${question.placeSlug}`}>{question.placeName}</Link><span>/</span><span>Conversation</span></div><div className="detail-actions"><button className="icon-button" title={shared ? 'Link copied' : 'Copy question link'} aria-label={shared ? 'Link copied' : 'Copy question link'} onClick={share}><Share2 size={17}/></button><button className={`icon-button ${bookmarked ? 'saved' : ''}`} title={bookmarked ? 'Remove bookmark' : 'Save question'} aria-label={bookmarked ? 'Remove bookmark' : 'Save question'} aria-pressed={bookmarked} onClick={() => { if(!user) openSignIn(); else action('questions/'+question.id+'/bookmark'); }}><Bookmark size={17} fill={bookmarked ? 'currentColor' : 'none'}/></button><button className="icon-button" title="Report question" aria-label="Report question" onClick={() => setReportOpen(true)}><MoreHorizontal size={18}/></button></div></div>
+    <div className="question-detail-top"><div className="question-breadcrumb"><Link to="/places">Places</Link><span>/</span><Link to={`/places/${question.placeSlug}`}>{question.placeName}</Link><span>/</span><span>Conversation</span></div></div>
     <div className="question-detail-layout"><div className="question-detail-content">
       <div className="detail-place-chip"><MapPin size={14}/><Link to={`/places/${question.placeSlug}`}>{question.placeName}, {data?.places.find(p=>p.slug===question.placeSlug)?.city}</Link></div>
       <h1>{question.title}</h1>
@@ -123,12 +122,22 @@ export function QuestionPage() {
       <p className="question-full-body">{question.body}</p>
       <MediaGallery questionId={question.id} items={question.media}/>
       {question.location&&<PublicPlacePin location={question.location} city={data?.places.find(p=>p.slug===question.placeSlug)?.city??'Navi Mumbai'}/>}
-      <div className="question-vote-row"><VoteControl questionId={question.id} targetType="QUESTION" targetId={question.id} score={question.score}/></div>
       <div className="question-tags detail-tags">{question.tags.map(tag => <Link key={tag} className="tag-chip" to={`/search?q=${encodeURIComponent(tag)}`}>#{tag}</Link>)}</div>
-      <div className="question-detail-footer"><span><Clock3 size={14}/>Still open to answers</span><span><MessageCircle size={14}/>{question.answers.length} {question.answers.length === 1 ? 'answer' : 'answers'}</span><button className="text-button" onClick={() => { if (!user) { openSignIn(); return; } setReportOpen(true); }}><Flag size={13}/> Be thoughtful</button></div>
+      <div className="detail-actions" onKeyDown={event=>{if(event.key==='Escape')setOptions(false)}}
+        onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setOptions(false)}}>
+        <VoteControl questionId={question.id} targetType="QUESTION" targetId={question.id} score={question.score}/>
+        <button className="text-button" aria-pressed={bookmarked} onClick={()=>user?action('questions/'+question.id+'/bookmark'):openSignIn()}>
+          <Bookmark size={18} fill={bookmarked?'currentColor':'none'}/>{bookmarked?'Saved':'Save'}
+        </button>
+        <button className="text-button" onClick={share}><Share2 size={18}/>{shared?'Copied':'Share'}</button>
+        <div className="al-more">
+          <button aria-label="Question options" aria-expanded={options} onClick={()=>setOptions(!options)}><MoreHorizontal size={18}/></button>
+          {options&&<div className="al-popup"><button onClick={()=>{setOptions(false);if(user)setReportOpen(true);else openSignIn()}}><Flag/>Report question</button></div>}
+        </div>
+      </div>
       <section id="answers" className="answers-section">
-        <div className="answers-heading"><div><span className="eyebrow"><span className="eyebrow-dot"/> NEIGHBOUR TO NEIGHBOUR</span><h2>{question.answers.length ? 'Answers from around here' : 'A neighbour might know'}</h2></div><span>{question.answers.length} {question.answers.length === 1 ? 'answer' : 'answers'}</span></div>
-        {question.answers.length ? question.answers.map(answer => <AnswerCard key={answer.id} answer={answer} questionId={question.id} canAccept={canAccept} accepted={answer.accepted}/>) : <div className="answer-empty"><img src="/assets/illustrations/empty-no-questions.svg" alt=""/><div><b>This conversation is just getting started.</b><p>If you know the area, you could be the one who helps.</p></div></div>}
+        <div className="answers-heading"><h2>{question.answers.length} {question.answers.length===1?'answer':'answers'}</h2></div>
+        {question.answers.length ? [...question.answers].sort((a,b)=>Number(b.accepted)-Number(a.accepted)).map(answer => <AnswerCard key={answer.id} answer={answer} questionId={question.id} canAccept={canAccept} accepted={answer.accepted}/>) : <div className="answer-empty"><img src="/assets/illustrations/empty-no-questions.svg" alt=""/><div><b>This conversation is just getting started.</b><p>If you know the area, you could be the one who helps.</p></div></div>}
         {canAccept
           ? <div className="answer-owner-note"><p>You can’t answer your own question. Edit it to add more details.</p><Link className="button button-outline" to={`/q/${question.id}/edit`}><Pencil size={16}/> Edit question</Link></div>
           : <AnswerComposer questionId={question.id} expanded={answerOpen} onToggle={()=>setAnswerOverride({key:locationKey,open:!answerOpen})} onDone={()=>{setAnswerOverride({key:locationKey,open:false});window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'})}}/>}
@@ -150,7 +159,7 @@ export function AskPage() {
   const [posting,setPosting]=useState(false); const [uploadProgress,setUploadProgress]=useState<number|null>(null); const next = async () => { setError(''); if (step === 1) { setStep(2); return; } if (step === 2) { if (title.trim().length < 15) { setError('Question titles need at least 15 characters.'); return; } if (body.trim().length < 20) { setError('Add a little more context (at least 20 characters).'); return; } setStep(3); return; } if (!user) { openSignIn(); return; } if(posting)return; setPosting(true); try {const question = await publishWithProgress<Question>("questions",{ title: title.trim(), body: body.trim(), tags: tags.split(',').map(tag => tag.trim().toLowerCase().replace(/^#/, '')).filter(Boolean).slice(0, 5), placeSlug, location },files,setUploadProgress);  navigate(`/q/${question.id}/${question.slug}`); }catch(err){setError((err as Error).message)}finally{setPosting(false);setUploadProgress(null)} };
   return <div className="ask-page page-enter"><Link to="/" className="back-link"><ArrowLeft size={15}/> Back to the feed</Link><div className="ask-page-intro"><span className="eyebrow"><MessageCircleQuestion size={13}/> ASK YOUR NEIGHBOURHOOD</span><h1>Good questions make<br/><em>good neighbours.</em></h1><p>A little context helps someone nearby give you a genuinely useful answer.</p></div><section className="ask-card"><div className="ask-progress"><span className="progress-caption">STEP {step} OF 3</span><div className="progress-track"><span style={{ width: `${step * 33.333}%` }}/></div><div className="progress-labels"><span className={step >= 1 ? 'done' : ''}>The place</span><span className={step >= 2 ? 'done' : ''}>Your question</span><span className={step >= 3 ? 'done' : ''}>A few details</span></div></div>
       {step === 1 && <div className="ask-step"><span className="step-icon"><MapPin size={18}/></span><span className="eyebrow">FIRST, SET THE SCENE</span><h2>Where is this about?</h2><p>Choose a neighbourhood so nearby people can find your question. Add a public map pin later if a specific place helps.</p><label className="field-label" htmlFor="ask-place">Neighbourhood</label><select id="ask-place" value={placeSlug} onChange={event=>{setPlaceSlug(event.target.value);setLocation(null)}}>{places.map(item => <option value={item.slug} key={item.slug}>{item.name}, {item.city}</option>)}</select><button className="button primary-button ask-next" onClick={next}>Continue <ArrowRight size={16}/></button></div>}
-      {step === 2 && <div className="ask-step"><button className="text-button step-back" disabled={optimizing||posting} onClick={() => setStep(1)}><ArrowLeft size={14}/> Change place</button><span className="ask-place-chip"><MapPin size={13}/>{place.name}</span><span className="eyebrow">WHAT WOULD YOU LIKE TO KNOW?</span><h2>Ask the thing you’re wondering.</h2><label className="field-label" htmlFor="question-title">A clear, specific question</label><input id="question-title" className="large-field" maxLength={150} value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Best filter coffee before work near the station?"/><span className="field-hint">{title.length}/150 · At least 15 characters</span><label className="field-label body-label" htmlFor="question-body">A little context</label><textarea id="question-body" rows={5} maxLength={10000} value={body} onChange={event => setBody(event.target.value)} placeholder="Add the details that might help a neighbour give you a great answer..."/><span className="field-hint">{body.length}/10,000 · At least 20 characters</span><Picker files={files} change={setFiles} onBusy={setOptimizing} disabled={posting}/><PostLocationField center={cityCenter(place.city)} value={location} onChange={setLocation}/>{duplicates.length > 0 && <div className="duplicate-suggestions"><div className="duplicate-title"><Sparkles size={15}/><b>A neighbour may have asked something similar</b></div>{duplicates.slice(0, 2).map(item => <Link to={`/q/${item.id}/${item.slug}`} key={item.id}>{item.title}<ArrowRight size={13}/></Link>)}</div>}{error && <p className="form-error" role="alert">{error}</p>}<button className="button primary-button ask-next" disabled={optimizing||posting} onClick={next}>Add a few details <ArrowRight size={16}/></button></div>}
+      {step === 2 && <div className="ask-step"><button className="text-button step-back" disabled={optimizing||posting} onClick={() => setStep(1)}><ArrowLeft size={14}/> Change place</button><span className="ask-place-chip"><MapPin size={13}/>{place.name}</span><span className="eyebrow">WHAT WOULD YOU LIKE TO KNOW?</span><h2>Ask the thing you’re wondering.</h2><label className="field-label" htmlFor="question-title">A clear, specific question</label><input id="question-title" className="large-field" maxLength={MAX_TITLE} value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Best filter coffee before work near the station?"/><span className="field-hint">{title.length}/{MAX_TITLE} · {title.length>=180?'Keep the question short and put details below.':'At least 15 characters'}</span><label className="field-label body-label" htmlFor="question-body">A little context</label><textarea id="question-body" rows={5} maxLength={10000} value={body} onChange={event => setBody(event.target.value)} placeholder="Add the details that might help a neighbour give you a great answer..."/><span className="field-hint">{body.length}/10,000 · At least 20 characters</span><Picker files={files} change={setFiles} onBusy={setOptimizing} disabled={posting}/><PostLocationField center={cityCenter(place.city)} value={location} onChange={setLocation}/>{duplicates.length > 0 && <div className="duplicate-suggestions"><div className="duplicate-title"><Sparkles size={15}/><b>A neighbour may have asked something similar</b></div>{duplicates.slice(0, 2).map(item => <Link to={`/q/${item.id}/${item.slug}`} key={item.id}>{item.title}<ArrowRight size={13}/></Link>)}</div>}{error && <p className="form-error" role="alert">{error}</p>}<button className="button primary-button ask-next" disabled={optimizing||posting} onClick={next}>Add a few details <ArrowRight size={16}/></button></div>}
       {step === 3 && <div className="ask-step"><button className="text-button step-back" disabled={posting} onClick={() => setStep(2)}><ArrowLeft size={14}/> Edit question</button><span className="eyebrow">MAKE IT EASY TO FIND</span><h2>Add a couple of helpful topics.</h2><p>Tags connect your question to other neighbours looking for the same thing.</p><label className="field-label" htmlFor="question-tags">Topics, separated by commas</label><input id="question-tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="coffee, breakfast, early-morning"/><span className="field-hint">Up to 5 topics. You can skip this.</span><div className="ask-preview"><span className="eyebrow">YOUR QUESTION</span><h3>{title}</h3><p>{body}</p><Picker files={files}/><span><MapPin size={13}/>{place.name}, {place.city}{location?' · map pin included':''}</span></div>{uploadProgress!==null&&<div className="media-upload-progress" role="status"><span>Uploading attachments · {uploadProgress}%</span><progress max="100" value={uploadProgress}/></div>}{error && <p className="form-error" role="alert">{error}</p>}<button className="button primary-button ask-next" disabled={posting} onClick={next}>{posting ? uploadProgress===null?"Sharing…":`Uploading ${uploadProgress}%` : user ? 'Share with neighbours' : 'Sign in to share'} <ArrowRight size={16}/></button></div>}
     </section><p className="ask-kindness">Ask with care. Answer with kindness. That’s how local knowledge grows.</p></div>;
 }
@@ -199,8 +208,8 @@ function EditQuestionForm({question}:{question:Question}){
         <label className="field-label" htmlFor="edit-place">Neighbourhood</label>
         <select id="edit-place" value={placeSlug} onChange={event=>{setPlaceSlug(event.target.value);setLocation(null)}}>{placeOptions.map(item=><option key={item.slug} value={item.slug}>{item.name}, {item.city}</option>)}</select>
         <label className="field-label" htmlFor="edit-title">Question</label>
-        <input id="edit-title" className="large-field" maxLength={150} value={title} onChange={event=>setTitle(event.target.value)}/>
-        <span className="field-hint">{title.length}/150 · At least 15 characters</span>
+        <input id="edit-title" className="large-field" maxLength={MAX_TITLE} value={title} onChange={event=>setTitle(event.target.value)}/>
+        <span className="field-hint">{title.length}/{MAX_TITLE} · {title.length>=180?'Keep the question short and put details below.':'At least 15 characters'}</span>
         <label className="field-label body-label" htmlFor="edit-body">Details</label>
         <textarea id="edit-body" rows={6} maxLength={10000} value={body} onChange={event=>setBody(event.target.value)}/>
         <span className="field-hint">{body.length}/10,000 · At least 20 characters</span>

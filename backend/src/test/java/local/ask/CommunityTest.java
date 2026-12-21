@@ -6,7 +6,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.mock.web.MockHttpSession;
+import jakarta.servlet.http.Cookie;
 import org.springframework.test.web.servlet.*;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import java.util.*;
@@ -32,34 +32,33 @@ class CommunityTest {
         if(db.getDb().getName().startsWith("asklocals_test_")) db.getDb().drop();
     }
 
-    ResultActions send(MockHttpSession session,String path,Object body) throws Exception {
-        return mvc.perform(post("/api/"+path).session(session).header("X-AskLocals","1")
+    private int client;
+    private String address;
+    @BeforeEach void newClient(){ address = "127.0.0." + (++client); }
+
+    ResultActions send(Cookie session,String path,Object body) throws Exception {
+        return mvc.perform(post("/api/"+path).with(req->{req.setRemoteAddr(address);return req;}).cookie(session).header("X-AskLocals","1")
             .contentType("application/json").content(json.writeValueAsString(body)));
     }
-    ResultActions put(MockHttpSession session,String path,Object body) throws Exception {
-        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/"+path).session(session).header("X-AskLocals","1")
+    ResultActions put(Cookie session,String path,Object body) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/"+path).cookie(session).header("X-AskLocals","1")
             .contentType("application/json").content(json.writeValueAsString(body)));
     }
     JsonNode result(ResultActions action) throws Exception {
         return json.readTree(action.andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
     }
-    MockHttpSession register(String name) throws Exception {
-        return (MockHttpSession)send(new MockHttpSession(),"auth/register",Map.of("password",UUID.randomUUID().toString(),
-            "email",name+"@example.org","name",name,"home","vashi")).andExpect(status().isOk()).andReturn().getRequest().getSession();
+    private static final Cookie GUEST = new Cookie("guest","1");
+
+    Cookie register(String name) throws Exception {
+        var response=send(GUEST,"auth/register",Map.of("password",UUID.randomUUID().toString(),
+            "email",name+"@example.org","name",name,"home","vashi")).andExpect(status().isOk()).andReturn().getResponse();
+        return response.getCookie("SESSION");
     }
-    MockHttpSession member(String name) {
-        String id=UUID.randomUUID().toString();
-        String username="test-"+id.substring(0,12);
-        var profile=new org.bson.Document("_id",id).append("displayName",name).append("username",username)
-            .append("initials",name.substring(0,1).toUpperCase(Locale.ROOT)).append("avatarColor","teal")
-            .append("reputation",0).append("verifiedLocal",false).append("area","Navi Mumbai").append("bio","");
-        var account=new org.bson.Document("_id",id).append("email",name+"-"+id+"@example.org")
-            .append("home","vashi").append("profile",profile).append("profilePublic",true);
-        db.getCollection("users").insertOne(account);
-        MockHttpSession session=new MockHttpSession();
-        session.setAttribute("uid",id);
-        return session;
+
+    String uid(Cookie session) throws Exception {
+        return result(mvc.perform(get("/api/state").cookie(session))).at("/user/id").asText();
     }
+
     @Test void mediaVisibilityAndRanges() throws Exception {
         var u=register("photo");
         var body=json.writeValueAsBytes(Map.of("title","Where is this coffee shop?","body","I took this photo near the market.","tags",List.of(),"placeSlug","mg-road"));
@@ -68,10 +67,10 @@ class CommunityTest {
         var part=new org.springframework.mock.web.MockMultipartFile("post","post.json","application/json",body);
         var photo=new org.springframework.mock.web.MockMultipartFile("files","photo.png","image/png",image.toByteArray());
         var fake=new org.springframework.mock.web.MockMultipartFile("files","bad.png","image/png",body);
-        mvc.perform(multipart("/api/questions").file(part).file(photo).file(fake).session(u).header("X-AskLocals","1"))
+        mvc.perform(multipart("/api/questions").file(part).file(photo).file(fake).cookie(u).header("X-AskLocals","1"))
             .andExpect(status().isUnsupportedMediaType());
         assertEquals(0,db.getCollection("media.files").countDocuments());
-        var q=result(mvc.perform(multipart("/api/questions").file(part).file(photo).session(u).header("X-AskLocals","1")));
+        var q=result(mvc.perform(multipart("/api/questions").file(part).file(photo).cookie(u).header("X-AskLocals","1")));
         String id=q.get("id").asText();
         String path="/api/media/"+id+"/"+q.at("/media/0/id").asText();
         mvc.perform(get(path)).andExpect(status().isOk()).andExpect(content().bytes(image.toByteArray()));
@@ -91,34 +90,42 @@ class CommunityTest {
         input.put("age",26);
         input.put("gender","woman");
         input.put("home","unknown");
-        send(new MockHttpSession(),"auth/register",input).andExpect(status().isBadRequest());
+        send(GUEST,"auth/register",input).andExpect(status().isBadRequest());
         input.put("home","vashi");
-        var session=(MockHttpSession)send(new MockHttpSession(),"auth/register",input)
-            .andExpect(status().isOk()).andReturn().getRequest().getSession();
-        var state=result(mvc.perform(get("/api/state").session(session)));
+        var session=send(GUEST,"auth/register",input)
+            .andExpect(status().isOk()).andReturn().getResponse().getCookie("SESSION");
+        var state=result(mvc.perform(get("/api/state").cookie(session)));
         assertEquals("vashi",state.get("home").asText());
         assertEquals("Navi Mumbai",state.at("/user/area").asText());
         assertTrue(state.findValues("age").isEmpty());
         assertTrue(state.findValues("gender").isEmpty());
         send(session,"auth/home",Map.of("home","indiranagar")).andExpect(status().isOk());
-        assertEquals("indiranagar",result(mvc.perform(get("/api/state").session(session))).get("home").asText());
+        assertEquals("indiranagar",result(mvc.perform(get("/api/state").cookie(session))).get("home").asText());
         assertEquals("kopar-khairane",result(mvc.perform(get("/api/state"))).get("home").asText());
     }
 
     @Test void signInAgain() throws Exception {
         var credentials=Map.of("name","Me","home","vashi","email","member@example.org","password",UUID.randomUUID().toString());
-        var member=result(send(new MockHttpSession(),"auth/register",credentials));
-        send(new MockHttpSession(),"auth/register",credentials).andExpect(status().isConflict());
+        var member=result(send(GUEST,"auth/register",credentials));
+        send(GUEST,"auth/register",credentials).andExpect(status().isConflict());
         var wrong=new HashMap<>(credentials);
         wrong.put("password",UUID.randomUUID().toString());
-        send(new MockHttpSession(),"auth/login",wrong).andExpect(status().isUnauthorized());
-        assertEquals(member,result(send(new MockHttpSession(),"auth/login",credentials)));
+        send(GUEST,"auth/login",wrong).andExpect(status().isUnauthorized());
+        var login=send(GUEST,"auth/login",credentials);
+        assertEquals(member,result(login));
+        var session=login.andReturn().getResponse().getCookie("SESSION");
+        assertTrue(session.isHttpOnly());
+        assertEquals(28800,session.getMaxAge());
+        assertEquals(member.get("id").asText(),uid(session));
+        assertTrue(db.getCollection("sessions").countDocuments()>0);
+        send(session,"auth/logout",Map.of()).andExpect(status().isOk());
+        mvc.perform(get("/api/profile/me").cookie(session)).andExpect(status().isUnauthorized());
     }
 
     @Test void sharedConversation() throws Exception {
         var owner=register("owner");
         var other=register("other");
-        var guest=new MockHttpSession();
+        var guest=GUEST;
         var input=Map.of("title","Where can I get good coffee?","body","Looking for a cafe open at seven.","placeSlug","indiranagar","tags",List.of("coffee"));
         mvc.perform(post("/api/questions")).andExpect(status().isForbidden());
         send(guest,"questions",input).andExpect(status().isUnauthorized());
@@ -126,11 +133,11 @@ class CommunityTest {
         String path="questions/"+id+"/";
         send(guest,"follow/place/vashi",Map.of()).andExpect(status().isUnauthorized());
         send(other,"follow/place/vashi",Map.of()).andExpect(status().isOk());
-        var mine=result(mvc.perform(get("/api/state").session(other)));
+        var mine=result(mvc.perform(get("/api/state").cookie(other)));
         assertEquals("place:vashi",mine.at("/following/0").asText());
         assertTrue(mine.at("/residents/vashi").asInt()>=2);
         send(other,"follow/place/vashi",Map.of()).andExpect(status().isOk());
-        send(other,"follow/person/"+owner.getAttribute("uid"),Map.of()).andExpect(status().isOk());
+        send(other,"follow/person/"+uid(owner),Map.of()).andExpect(status().isOk());
         send(other,path+"view",Map.of()).andExpect(status().isOk());
         var answer=result(send(other,path+"answers",Map.of("body","Try the one near the park."))).get("id").asText();
         send(other,path+"accept/"+answer,Map.of()).andExpect(status().isForbidden());
@@ -140,60 +147,60 @@ class CommunityTest {
         send(other,path+"vote/"+id+"/1",Map.of()).andExpect(status().isOk());
         send(other,path+"reports",Map.of("body","Example reason")).andExpect(status().isOk());
         send(other,"reports/fake/RESOLVED",Map.of()).andExpect(status().isForbidden());
-        var state=result(mvc.perform(get("/api/state").session(owner)));
+        var state=result(mvc.perform(get("/api/state").cookie(owner)));
         assertTrue(state.get("bookmarks").isEmpty());
         assertTrue(state.get("reports").isEmpty());
         assertFalse(state.toString().contains("@example.org"));
         assertFalse(state.toString().contains("passwordHash"));
-        var q=state.at("/questions/0");
+        var q=state.path("questions").findParents("title").stream().filter(item->id.equals(item.path("id").asText())).findFirst().orElseThrow();
         assertEquals(1,q.get("score").asInt());
         assertEquals(1,q.get("viewCount").asInt());
         assertTrue(state.get("following").isEmpty());
         assertFalse(q.has("votes"));
         assertTrue(q.at("/answers/0/accepted").asBoolean());
         assertEquals(1,q.at("/answers/0/comments").size());
-        assertEquals(id,result(mvc.perform(get("/api/state").session(other))).at("/bookmarks/0").asText());
+        assertEquals(id,result(mvc.perform(get("/api/state").cookie(other))).at("/bookmarks/0").asText());
         send(other,"auth/logout",Map.of()).andExpect(status().isOk());
-        assertTrue(other.isInvalid());
+        mvc.perform(get("/api/profile/me").cookie(other)).andExpect(status().isUnauthorized());
     }
 
     @Test void friendRequestsAndPrivateGroups() throws Exception {
         var alice=register("alice-social");
         var bob=register("bob-social");
         var eve=register("eve-social");
-        String aliceId=alice.getAttribute("uid").toString();
-        String bobId=bob.getAttribute("uid").toString();
-        String eveId=eve.getAttribute("uid").toString();
+        String aliceId=uid(alice);
+        String bobId=uid(bob);
+        String eveId=uid(eve);
 
         send(alice,"friends/requests/"+bobId,Map.of()).andExpect(status().isOk());
         send(alice,"friends/requests/"+bobId,Map.of()).andExpect(status().isConflict());
-        var bobState=result(mvc.perform(get("/api/state").session(bob)));
+        var bobState=result(mvc.perform(get("/api/state").cookie(bob)));
         assertEquals(aliceId,bobState.at("/friendRequests/0/person/id").asText());
-        assertEquals(bobId,result(mvc.perform(get("/api/state").session(alice))).at("/sentFriendRequests/0").asText());
+        assertEquals(bobId,result(mvc.perform(get("/api/state").cookie(alice))).at("/sentFriendRequests/0").asText());
         send(alice,"friends/requests/"+bobState.at("/friendRequests/0/id").asText()+"/accept",Map.of())
             .andExpect(status().isNotFound());
         send(bob,"friends/requests/"+bobState.at("/friendRequests/0/id").asText()+"/accept",Map.of())
             .andExpect(status().isOk());
-        assertEquals(bobId,result(mvc.perform(get("/api/state").session(alice))).at("/friends/0/id").asText());
+        assertEquals(bobId,result(mvc.perform(get("/api/state").cookie(alice))).at("/friends/0/id").asText());
 
         var group=result(send(alice,"groups",Map.of("name","Weekend food spots","description","Places to try together.","members",List.of(bobId))));
         assertEquals(2,group.at("/members").size());
-        assertEquals(1,result(mvc.perform(get("/api/state").session(bob))).get("groups").size());
-        assertEquals(0,result(mvc.perform(get("/api/state").session(eve))).get("groups").size());
+        assertEquals(1,result(mvc.perform(get("/api/state").cookie(bob))).get("groups").size());
+        assertEquals(0,result(mvc.perform(get("/api/state").cookie(eve))).get("groups").size());
         send(alice,"groups",Map.of("name","Not a friend group","members",List.of(eveId)))
             .andExpect(status().isForbidden());
 
         send(alice,"friends/"+bobId+"/remove",Map.of()).andExpect(status().isOk());
-        assertTrue(result(mvc.perform(get("/api/state").session(bob))).get("friends").isEmpty());
+        assertTrue(result(mvc.perform(get("/api/state").cookie(bob))).get("friends").isEmpty());
         send(alice,"friends/requests/"+eveId,Map.of()).andExpect(status().isOk());
         send(alice,"friends/requests/"+eveId+"/cancel",Map.of()).andExpect(status().isOk());
-        assertTrue(result(mvc.perform(get("/api/state").session(eve))).get("friendRequests").isEmpty());
+        assertTrue(result(mvc.perform(get("/api/state").cookie(eve))).get("friendRequests").isEmpty());
     }
 
     @Test void profileEditingAndPrivacyAreEnforcedByApi() throws Exception {
         var owner=register("profile-owner");
-        var guest=new MockHttpSession();
-        mvc.perform(get("/api/profile/me").session(guest)).andExpect(status().isUnauthorized());
+        var guest=GUEST;
+        mvc.perform(get("/api/profile/me").cookie(guest)).andExpect(status().isUnauthorized());
         Map<String,Object> update=new HashMap<>();
         update.put("displayName","Profile Owner");update.put("username","profile-owner-test");update.put("homeLocationId","vashi");
         update.put("headline","Local food and transit tips");update.put("bio","I like helping people find the good places nearby.");
@@ -217,12 +224,12 @@ class CommunityTest {
         update.put("profilePublic",false);
         put(owner,"profile/me",update).andExpect(status().isOk());
         mvc.perform(get("/api/profile/profile-owner-test")).andExpect(status().isNotFound());
-        assertFalse(result(mvc.perform(get("/api/profile/me").session(owner))).get("profilePublic").asBoolean());
+        assertFalse(result(mvc.perform(get("/api/profile/me").cookie(owner))).get("profilePublic").asBoolean());
     }
 
     @Test void questionMapPinsAndOwnerOnlyEditDelete() throws Exception {
-        var owner=member("post-owner");
-        var other=member("post-other");
+        var owner=register("post-owner");
+        var other=register("post-other");
         Map<String,Object> input=new HashMap<>();
         input.put("title","Where can I find an evening food market?");
         input.put("body","I am looking for a place with several local food stalls.");
@@ -248,17 +255,17 @@ class CommunityTest {
         assertEquals("sanpada",edited.get("placeSlug").asText());
         assertTrue(edited.get("location").isNull());
         assertEquals(2,edited.get("tags").size());
-        mvc.perform(delete("/api/questions/"+id).session(other).header("X-AskLocals","1"))
+        mvc.perform(delete("/api/questions/"+id).cookie(other).header("X-AskLocals","1"))
             .andExpect(status().isForbidden());
-        mvc.perform(delete("/api/questions/"+id).session(owner).header("X-AskLocals","1"))
+        mvc.perform(delete("/api/questions/"+id).cookie(owner).header("X-AskLocals","1"))
             .andExpect(status().isOk());
         assertEquals("HIDDEN",db.getCollection("questions").find(new org.bson.Document("_id",id)).first().getString("status"));
     }
 
     @Test void answerAuthorCanDeleteOnlyTheirOwnAnswer() throws Exception {
-        var questionOwner=member("delete-answer-question-owner");
-        var answerAuthor=member("delete-answer-author");
-        var other=member("delete-answer-other");
+        var questionOwner=register("delete-answer-question-owner");
+        var answerAuthor=register("delete-answer-author");
+        var other=register("delete-answer-other");
         var created=result(send(questionOwner,"questions",Map.of("title","Where can I find a quiet place to study?",
             "body","I am looking for a quiet public place with seating and reliable opening hours.",
             "tags",List.of("study"),"placeSlug","vashi")));
@@ -267,16 +274,39 @@ class CommunityTest {
         String answerId=answer.get("id").asText();
         send(questionOwner,"questions/"+questionId+"/accept/"+answerId,Map.of()).andExpect(status().isOk());
 
-        mvc.perform(delete("/api/questions/"+questionId+"/answers/"+answerId).session(other).header("X-AskLocals","1"))
+        mvc.perform(delete("/api/questions/"+questionId+"/answers/"+answerId).cookie(other).header("X-AskLocals","1"))
             .andExpect(status().isForbidden());
-        mvc.perform(delete("/api/questions/"+questionId+"/answers/"+answerId).session(questionOwner).header("X-AskLocals","1"))
+        mvc.perform(delete("/api/questions/"+questionId+"/answers/"+answerId).cookie(questionOwner).header("X-AskLocals","1"))
             .andExpect(status().isForbidden());
-        mvc.perform(delete("/api/questions/"+questionId+"/answers/"+answerId).session(answerAuthor).header("X-AskLocals","1"))
+        mvc.perform(delete("/api/questions/"+questionId+"/answers/"+answerId).cookie(answerAuthor).header("X-AskLocals","1"))
             .andExpect(status().isOk());
 
         Question saved=db.findById(questionId,Question.class);
         assertNotNull(saved);
         assertTrue(saved.answers.isEmpty());
         assertNull(saved.acceptedAnswerId);
+    }
+
+    @Test void legacyVotesAndLikes() throws Exception {
+        var user=register("likes");
+        var q=new Question();
+        var a=new Answer();
+        q.answers.add(a);
+        q.votes.put(uid(user),-1);
+        a.votes.put("legacy",-1);
+        assertEquals(0,q.getScore());
+        assertEquals(0,a.getScore());
+        db.save(q);
+        var path="questions/"+q.id+"/vote/";
+        send(user,path+q.id+"/1",Map.of()).andExpect(status().isOk());
+        assertEquals(1,db.findById(q.id,Question.class).getScore());
+        send(user,path+q.id+"/1",Map.of()).andExpect(status().isOk());
+        assertEquals(0,db.findById(q.id,Question.class).getScore());
+        send(user,path+a.id+"/1",Map.of()).andExpect(status().isOk());
+        assertEquals(1,db.findById(q.id,Question.class).answer(a.id).getScore());
+        send(user,path+a.id+"/-1",Map.of()).andExpect(status().isOk());
+        assertFalse(db.findById(q.id,Question.class).answer(a.id).votes.containsKey(uid(user)));
+        send(user,path+a.id+"/2",Map.of()).andExpect(status().isBadRequest());
+        db.remove(q);
     }
 }

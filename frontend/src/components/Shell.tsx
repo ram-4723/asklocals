@@ -1,3 +1,4 @@
+import { usePageTitle } from '../lib/usePageTitle'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, Bell, Bookmark, ChevronDown, Compass, Home, LogOut, MapPin, Menu, Moon, Search, Send, ShieldCheck, SquarePlus, Sun, UserRound, Users, X } from 'lucide-react'
@@ -36,8 +37,24 @@ function SearchBox(){
   </form>
 }
 
+function ErrorNotice(){
+  const [message,setMessage]=useState('')
+  useEffect(()=>{
+    let timer:number
+    function show(event:Event){
+      setMessage((event as CustomEvent<string>).detail)
+      clearTimeout(timer)
+      timer=window.setTimeout(()=>setMessage(''),5000)
+    }
+    window.addEventListener('asklocals:error',show)
+    return ()=>{clearTimeout(timer);window.removeEventListener('asklocals:error',show)}
+  },[])
+  return message?<div className="action-error" role="alert">{message}<button aria-label="Dismiss" onClick={()=>setMessage('')}><X size={18}/></button></div>:null
+}
+
 function Layout(){
   const state=useCommunity().data!
+  usePageTitle(state)
   const {user,openSignIn,signOut}=useAuth()
   const area=state.places.find(p=>p.slug===state.home)!
   const count=notifications(state).filter(item=>!state.readNotifications.includes(item.id)).length
@@ -77,10 +94,11 @@ function Layout(){
   return <div className="al" onClick={e=>{
     if((e.target as Element).closest('a, .al-side button, .al-popup button')){setAccount(false);setMenu(false)}
   }}>
+    <ErrorNotice/>
     <a className="skip-link" href="#main-content">Skip to content</a>
     <header className="al-top"><div className="al-bar">
       <button className="al-mobile" aria-label="Navigation" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button>
-      <Link to="/" className="al-brand"><img className="al-brand-mark" src="/asklocals-mark.png" alt=""/>Ask<span>Locals</span></Link>
+      <Link to="/" className="al-brand"><img className="al-brand-mark" src="/logo-mark.png" alt=""/>Ask<span>Locals</span></Link>
       <SearchBox/>
       <nav aria-label="Main">
         <NavLink end to="/"><Home/>Home</NavLink>

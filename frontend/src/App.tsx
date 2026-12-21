@@ -23,7 +23,7 @@ import { queryClient } from './lib/community';
 
 function NotFound() {
   const navigate = useNavigate();
-  return <div className="empty-state not-found-page"><img src="/assets/illustrations/empty-error.svg" alt=""/><span className="eyebrow">A SMALL WRONG TURN</span><h1>This page isn’t on our map.</h1><p>We can help you find your way back to the neighbourhood.</p><button className="button primary-button" onClick={() => navigate('/')}>Back to the feed</button></div>;
+  return <div className="empty-state not-found-page"><img src="/assets/illustrations/empty-no-results.svg" alt=""/><h1>This page isn’t on our map.</h1><button className="button primary-button" onClick={() => navigate('/')}>Back to the feed</button></div>;
 }
 
 function AppRoutes() {

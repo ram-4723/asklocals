@@ -254,4 +254,29 @@ class CommunityTest {
             .andExpect(status().isOk());
         assertEquals("HIDDEN",db.getCollection("questions").find(new org.bson.Document("_id",id)).first().getString("status"));
     }
+
+    @Test void answerAuthorCanDeleteOnlyTheirOwnAnswer() throws Exception {
+        var questionOwner=member("delete-answer-question-owner");
+        var answerAuthor=member("delete-answer-author");
+        var other=member("delete-answer-other");
+        var created=result(send(questionOwner,"questions",Map.of("title","Where can I find a quiet place to study?",
+            "body","I am looking for a quiet public place with seating and reliable opening hours.",
+            "tags",List.of("study"),"placeSlug","vashi")));
+        String questionId=created.get("id").asText();
+        var answer=result(send(answerAuthor,"questions/"+questionId+"/answers",Map.of("body","The library near the station has quiet seating and evening hours.")));
+        String answerId=answer.get("id").asText();
+        send(questionOwner,"questions/"+questionId+"/accept/"+answerId,Map.of()).andExpect(status().isOk());
+
+        mvc.perform(delete("/api/questions/"+questionId+"/answers/"+answerId).session(other).header("X-AskLocals","1"))
+            .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/questions/"+questionId+"/answers/"+answerId).session(questionOwner).header("X-AskLocals","1"))
+            .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/questions/"+questionId+"/answers/"+answerId).session(answerAuthor).header("X-AskLocals","1"))
+            .andExpect(status().isOk());
+
+        Question saved=db.findById(questionId,Question.class);
+        assertNotNull(saved);
+        assertTrue(saved.answers.isEmpty());
+        assertNull(saved.acceptedAnswerId);
+    }
 }

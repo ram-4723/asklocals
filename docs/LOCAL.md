@@ -32,7 +32,7 @@ GET /api/state returns public profiles and visible conversations plus the curren
 - /api/profile/me reads or updates the signed-in member's profile. /api/profile/{username} returns the public profile with privacy fields filtered on the server. /api/profile/media/{avatar|cover} uploads or removes the member's own JPEG/PNG image; GET /api/profile/media/{id} serves it only while its profile visibility allows it.
 - /api/questions creates a question in one of the neighbourhoods in Places.java. A question may include an optional location object with latitude, longitude and a public label. Exact map coordinates are visible on the post, so members should pin a public place rather than a home.
 - PUT and DELETE /api/questions/{id} let only the question's author update or hide that post. Updates can keep or replace up to four attachments; removed files are deleted from GridFS once nothing references them.
-- /api/questions/{id}/answers, /comments/{answerId}, /accept/{answerId}, /vote/{targetId}/{value}, /bookmark and /reports are conversation operations under the same question prefix.
+- /api/questions/{id}/answers, /comments/{answerId}, /accept/{answerId}, /vote/{targetId}/{value}, /bookmark and /reports are conversation operations under the same question prefix. Only an answer's author may delete it with DELETE /api/questions/{id}/answers/{answerId}; deleting an accepted answer clears the accepted-answer marker.
 - /api/read stores notification read status. POST /api/reports/{id}/RESOLVED hides the question. REJECTED dismisses a report. Only accounts with moderator true in MongoDB may review reports. Registration never grants this flag.
 
 ## Scope
@@ -45,7 +45,7 @@ Still pending are email verification and recovery, trusted moderator provisionin
 
 Use Add photos or videos while writing a question or answer. Text requirements still apply. Select up to four files per post, 60 MiB combined. JPEG and PNG images are limited to 10 MiB and 40 megapixels each. MP4 and WebM clips are limited to 50 MiB each. Playback depends on browser codec support. Files are public and retain original metadata. Do not share private footage or location information.
 
-Question authors can edit the text, neighbourhood, public map pin and attachments later, or delete the post. The form shows upload progress. Profile photos and covers accept JPEG or PNG up to 5 MiB after local compression.
+Question authors can edit the text, neighbourhood, public map pin and attachments later, or delete the post. Answer authors can delete their own answers. The form shows upload progress. Profile photos and covers accept JPEG or PNG up to 5 MiB after local compression.
 
 POST multipart/form-data to the question or answer endpoint with a JSON post part and repeated files parts. Text-only JSON requests still work. Uploaded bytes live in MongoDB GridFS (media.files and media.chunks). Back up these collections with questions. GET /api/media/{questionId}/{id} supports ranges and requires the attachment to belong to a visible thread. Hiding a question blocks retrieval but retains the data.
 

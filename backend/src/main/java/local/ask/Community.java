@@ -261,6 +261,23 @@ class Community {
         return media.attach(files, items->{a.media=items; db.save(q); return a;});
     }
 
+    @DeleteMapping("/questions/{id}/answers/{aid}")
+    void deleteAnswer(@PathVariable String id,@PathVariable String aid) {
+        Account owner=user();
+        Question question=find(id);
+        Answer answer=question.answer(aid);
+        if(answer.author==null||!Objects.equals(answer.author.id(),owner.id))
+            throw new ResponseStatusException(FORBIDDEN,"Only the answer's author can delete it.");
+        List<String> mediaIds=answer.media.stream().map(Attachment::id).toList();
+        question.answers.remove(answer);
+        if(answer.accepted||Objects.equals(question.acceptedAnswerId,aid)) {
+            question.acceptedAnswerId=null;
+            question.answers.forEach(item->item.accepted=false);
+        }
+        db.save(question);
+        media.removeUnreferenced(mediaIds);
+    }
+
     @PostMapping("/questions/{id}/comments/{aid}")
     void comment(@PathVariable String id,@PathVariable String aid,@Valid @RequestBody Text input) {
         var u=user();

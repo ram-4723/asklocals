@@ -12,3 +12,18 @@
 .stack-form:has(.location-search) {grid-template-columns:minmax(0,1fr)}
 .stack-form:has(.location-search) label,:where(.stack-form:has(.location-search)) input {font-size:16px}
 :where(.stack-form:has(.location-search)) input {min-height:46px}
+
+.location-selection {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;
+  padding:16px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface-soft)
+}
+.location-selection svg {color:var(--primary)}
+.location-selection strong,.location-selection span {display:block;overflow-wrap:anywhere}
+.location-selection strong {font-size:18px;font-weight:800;color:var(--text-strong)}
+.location-selection span {font-size:16px;color:var(--muted)}
+.location-selection button {min-height:44px;border-radius:6px;color:var(--primary);font-size:16px;font-weight:800}
+.location-selection button:hover {text-decoration:underline}
+@media(max-width:420px) {
+  .location-selection {padding:12px;gap:8px;grid-template-columns:minmax(0,1fr) auto}
+  .location-selection svg {display:none}
+}

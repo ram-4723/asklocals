@@ -11,7 +11,17 @@ function normalize(text:string) {
 export function LocationFields({value,change}:{value:string;change:(slug:string)=>void}) {
   const {places}=useCommunity().data!
   const [search,setSearch]=useState('')
-  const city=places.find(p=>p.slug===value)?.city
+  const [view,setView]=useState<'initial'|'selected'|'editing'>('initial')
+  const selected=places.find(p=>p.slug===value)
+  if(view==='selected'&&selected){
+    return <div className="location-selection">
+      <MapPin aria-hidden="true" size={22}/>
+      <div><strong>{selected.name}</strong><span>{selected.city}</span></div>
+      <button type="button" autoFocus aria-label={'Change neighbourhood, currently '+selected.name+', '+selected.city}
+        onClick={()=>setView('editing')}>Change</button>
+    </div>
+  }
+  const city=selected?.city
   const cities=[...new Set(places.map(p=>p.city))].sort()
   const areas=places.filter(p=>p.city===city).sort((a,b)=>a.name.localeCompare(b.name))
   const term=normalize(search)
@@ -20,12 +30,13 @@ export function LocationFields({value,change}:{value:string;change:(slug:string)
   function select(slug:string) {
     change(slug)
     setSearch('')
+    setView('selected')
   }
   return <>
     <div className="location-search">
-      <label>Search all neighbourhoods<input type="search" autoComplete="off" placeholder="Try Bhandup or Mira Road" value={search}
+      <label>Search all neighbourhoods<input type="search" autoFocus={view==='editing'} autoComplete="off" placeholder="Try Bhandup or Mira Road" value={search}
         onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{
-          if(e.key==='Enter'){
+          if(e.key==='Enter'&&!e.nativeEvent.isComposing){
             e.preventDefault()
             if(matches.length)select(matches[0].slug)
           }
@@ -35,7 +46,10 @@ export function LocationFields({value,change}:{value:string;change:(slug:string)
         {!matches.length&&<p role="status">No matches. Try another spelling or choose a city below.</p>}
       </div>}
     </div>
-    <label>City<select aria-label="City" value={city} onChange={event=>select(places.find(p=>p.city===event.target.value)!.slug)}>
+    <label>City<select aria-label="City" value={city} onChange={event=>{
+      setSearch('')
+      change(places.find(p=>p.city===event.target.value)!.slug)
+    }}>
       {cities.map(c=><option key={c}>{c}</option>)}
     </select></label>
     <label>Neighbourhood<select aria-label="Neighbourhood" value={value} onChange={event=>select(event.target.value)}>

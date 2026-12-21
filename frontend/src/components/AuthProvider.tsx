@@ -28,7 +28,7 @@ function SignInDialog({upgrade,onStart,onClose}:{upgrade:boolean;onStart:()=>voi
   const credentials=step==='credentials'
   const canClose=upgrade&&!busy&&!community.user
   const heading=step==='home'?'Where do you live?':step==='about'?'A little about you':login?'Welcome back':guest?'Browse as a guest':'Create your account'
-  const hint=step==='home'?'Choose the neighbourhood to show as your hometown.':
+  const hint=step==='home'?'Your hometown helps you find local questions.':
     step==='about'?'These details are private. You can skip both questions.':
     login?'Sign in to join the conversation.':guest?'Read questions and answers without an email. Sign in to post.':'Your name will appear alongside your posts.'
   const submitLabel=login?(credentials?'Sign in':'Confirm hometown'):step==='about'?(guest?'Explore AskLocals':'Create account'):'Continue'

@@ -111,12 +111,12 @@ function Layout(){
           {user?<Avatar initials={user.initials} color={user.avatarColor} imageUrl={user.avatarUrl} showInitials={false}/>:<span className="al-guest"><UserRound/></span>}<ChevronDown size={18}/>
         </button>
         {account && <div className="al-popup">
-          {user?<Link to={'/people/'+user.username}><UserRound/>{user.displayName}</Link>:<button onClick={openSignIn}>Sign in or register</button>}
-          <Link to="/?change=1"><MapPin/>Change community</Link>
+          {user?<Link to={'/people/'+user.username}><UserRound/>{user.displayName}</Link>:<><p className="guest-name">{state.guestName} · Guest</p><button onClick={openSignIn}>Sign in or register</button></>}
+          <Link to="/?change=1"><MapPin/>Change hometown</Link>
           <Link to="/explore"><Compass/>Explore</Link><Link to="/people"><Users/>People</Link><Link to="/friends"><Users/>Friends & Groups</Link>
           <button onClick={()=>setDark(!dark)}>{dark?<Sun/>:<Moon/>}{dark?'Light':'Dark'} mode</button>
           {state.moderator&&<Link to="/moderation"><ShieldCheck/>Moderation</Link>}
-          {user&&<button onClick={()=>{signOut();nav('/')}}><LogOut/>Sign out</button>}
+          <button onClick={()=>{signOut();nav('/')}}><LogOut/>{user?'Sign out':'End guest session'}</button>
         </div>}
       </div>
     </div></header>
@@ -128,7 +128,7 @@ function Layout(){
         )}<button className="al-drawer-explore" onClick={()=>nav('/explore')}><Compass/>Explore</button></nav>
         <section className="al-communities"><h2>Explore Communities</h2>
           {[area,...neighbours(state.places,area).slice(0,3)].map((p,i)=>
-            <Link key={p.slug} to={'/places/'+p.slug}><MapPin/>{p.name}<span>{i===0?'Primary':'Nearby'}</span></Link>)}
+            <Link key={p.slug} to={'/places/'+p.slug}><MapPin/>{p.name}{i===0&&<span>Hometown</span>}</Link>)}
           <Link to="/places"><ArrowRight/>View All</Link>
         </section>
         <footer><Link to="/about">About</Link><Link to="/guidelines">Guidelines</Link><Link to="/privacy">Privacy</Link></footer>

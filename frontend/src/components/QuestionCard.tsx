@@ -81,7 +81,7 @@ export function QuestionCard({question:q}:{question:Question;index?:number}){
       {(q.media?.length??0)>1&&<span>+{q.media!.length-1}</span>}
     </Link>}
     <h2><Link to={href}>{q.title}</Link></h2>
-    <p>{q.body}</p>
+    {q.body&&<p>{q.body}</p>}
     {q.location&&<Link className="al-post-pin" to={href}><MapPin size={14}/>{q.location.label||'View pinned place'}</Link>}
     <div className="al-card-foot">
       <VoteControl questionId={q.id} targetType="QUESTION" targetId={q.id} score={q.score}/>

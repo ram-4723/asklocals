@@ -59,12 +59,11 @@
 .al-communities svg {width:1.42em;height:1.42em}
 .al-communities a {min-height:38px;height:auto;line-height:1.25;padding-block:5px;gap:.5em}
 .al-communities a:first-of-type svg {color:var(--blue)}
-.al-communities a span {margin-left:auto;background:var(--shine);border-radius:2em;padding:.2em .74em;font-size:1em}
-.al-communities a:first-of-type span {background:var(--gradient);color:#292521}
+.al-communities a span {margin-left:auto;background:var(--gradient);color:#292521;border-radius:2em;padding:.32em .65em;font-size:14px;font-weight:750}
 .al-side footer {display:flex;gap:1em;flex-wrap:wrap;font-size:1em;justify-content:center;margin:24px 0}
 .al-main {flex:1;min-width:0}
 .al-inner {max-width:1320px;margin:1.2em auto 3em}
-.al-hero {height:calc(260 * var(--unit));border-radius:calc(28 * var(--unit));padding:calc(30 * var(--unit)) 4.35%;color:white;background:linear-gradient(90deg,#25272bdf,#25272bb0 27%,transparent 70%),url('/skyline.jpg') center 73%/cover no-repeat #052458}
+.al-hero {min-height:calc(260 * var(--unit));border-radius:calc(28 * var(--unit));padding:calc(30 * var(--unit)) 4.35%;color:white;background:linear-gradient(90deg,#25272bdf,#25272bb0 27%,transparent 70%),url('/skyline.jpg') center 73%/cover no-repeat #052458}
 .al-hero>span,.al-hero h1 button,.al-residents,.al-residents>span {display:flex;align-items:center}
 .al-hero>span {gap:.56em;font-weight:550;font-size:1.06em}
 .al-hero>span svg {fill:var(--cyan);stroke:#072354;width:1.6em;height:1.6em}
@@ -94,7 +93,6 @@
 .al-tabs a {display:flex;align-items:center;justify-content:center;gap:.7em;border-radius:2em;font-size:1.15em;letter-spacing:-.03em;font-weight:700;min-height:calc(48 * var(--unit));padding:.35em .55em;text-align:center;line-height:1.12}
 .al-tabs a:not(.al-gradient) {background:linear-gradient(170deg,color-mix(in srgb,var(--pill) 52%,var(--paper)),var(--pill))}
 .al-tabs svg {width:1.4em;height:1.4em}
-.al-tabs small {font-size:1em}
 .al-posts {margin:0 1.85% 0 2.95%;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .al-card {min-width:0;display:block;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px 20px;color:var(--ink);overflow-wrap:anywhere;transition:border-color .15s ease}
 .al-card:hover {border-color:var(--line-strong)}
@@ -146,7 +144,6 @@
 .al-inner .al-thumb {width:22%}
 .al-card:after {content:"";display:table;clear:both}
 
-@media(max-width:1500px){.al-tabs small{display:none}}
 @media(max-width:1240px){
   .al-side{flex-basis:207px}
   .al-bar{gap:2.4%}
@@ -171,7 +168,7 @@
   .al-bar{padding:0 2%}
   .al-search kbd{display:none}
   .al-brand{font-size:1.65em}
-  .al-hero{height:224px}
+  .al-hero{min-height:224px}
   .al-hero p{max-width:54%}
   .al-tabs{gap:1%}
 }
@@ -189,7 +186,7 @@
   .al-side{top:110px}
   .al-side:after{content:"";display:block;height:16px}
   .al-main{max-width:100%}
-  .al-hero{height:209px;background-position:63% center;padding:20px 16px;border-radius:20px;position:relative;isolation:isolate}
+  .al-hero{min-height:209px;background-position:63% center;padding:20px 16px;border-radius:20px;position:relative;isolation:isolate}
   .al-hero:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#021940d9,#03235536);border-radius:inherit;z-index:-1}
   .al-hero h1{font-size:clamp(19px,5.1vw,28px);margin:.3em 0;line-height:1.2}
   .al-hero>span,.al-residents{font-size:14px}
@@ -226,3 +223,7 @@
   .al-tools label{max-width:100%}
 }
 @media(max-width:394px){.al-card-foot>span:not(.al-answer){display:none}.al-starter .al-card-foot>span{display:flex}}
+
+.al-hero h1 button {max-width:100%;overflow-wrap:anywhere}
+.al-hero h1 svg,.al-communities svg {flex:none}
+.guest-name {padding:10px 14px;font-size:16px;font-weight:750;overflow-wrap:anywhere}

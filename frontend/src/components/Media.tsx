@@ -1,29 +1,94 @@
 import { compress } from '../lib/compress'
-import { useEffect, useRef, useState } from 'react'
-import { Images, X } from 'lucide-react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, Expand, Images, X } from 'lucide-react'
 import type { Attachment } from '../types'
 import './media.css'
 
 const formats = ['image/jpeg','image/png','video/mp4','video/webm']
 const MB = 1024 * 1024
 
-export function MediaGallery({questionId, items = []}: {questionId:string; items?:Attachment[]}) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [selected,setSelected] = useState('')
-  if (!items.length) return null
-  return <div className="post-media">
-    {items.map((item,index) => {
-      const src = '/api/media/'+questionId+'/'+item.id
-      return item.type.startsWith('video/') ?
-        <video key={item.id} controls playsInline preload="metadata" src={src} aria-label={'Video '+(index+1)}/> :
-        <button key={item.id} type="button" aria-label={'Enlarge photo '+(index+1)}
-          onClick={()=>{setSelected(src); dialog.current?.showModal()}}>
-          <img src={src} loading="lazy" alt={'Attached photo '+(index+1)}/>
-        </button>
-    })}
-    <dialog ref={dialog} className="photo-viewer" aria-label="Enlarged photo" onClick={()=>dialog.current?.close()}>
-      <button type="button" aria-label="Close photo"><X/></button>
-      {selected && <img alt="Enlarged attachment" src={selected}/>}
+type GalleryProps = {questionId:string; items?:Attachment[]}
+
+export function MediaGallery({questionId,items=[]}:GalleryProps) {
+  if(!items.length) return null
+  return <Gallery key={items.map(item=>item.id).join(':')} questionId={questionId} items={items}/>
+}
+
+function Gallery({questionId,items}:Required<GalleryProps>) {
+  const dialog=useRef<HTMLDialogElement>(null)
+  const inline=useRef<HTMLDivElement>(null)
+  const viewer=useRef<HTMLDivElement>(null)
+  const [index,setIndex]=useState(0)
+  const [expanded,setExpanded]=useState(false)
+  const multiple=items.length>1
+
+  // Keep both views on the same attachment, including after rotation.
+  const alignTrack=useEffectEvent((track:HTMLDivElement)=>{
+    track.scrollTo({left:track.clientWidth*index,behavior:'instant'})
+  })
+  useLayoutEffect(()=>{
+    const track=expanded?viewer.current:inline.current
+    if(!track)return
+    if(expanded)dialog.current?.querySelector<HTMLButtonElement>('.gallery-expand')?.focus()
+    const align=()=>alignTrack(track)
+    align()
+    const resize=new ResizeObserver(align)
+    resize.observe(track)
+    return ()=>resize.disconnect()
+  },[expanded,items.length])
+
+  function move(to:number){
+    const track=expanded?viewer.current:inline.current
+    if(!track || to<0 || to>=items.length)return
+    track.scrollTo({left:to*track.clientWidth,behavior:'auto'})
+  }
+
+  function enlarge(){
+    dialog.current?.showModal()
+    setExpanded(true)
+  }
+
+  function carousel(full:boolean){
+    return <div className="gallery" role="group" aria-roledescription="carousel" aria-label="Photos and videos"
+      onKeyDown={event=>{
+        if(event.target instanceof HTMLVideoElement)return
+        if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return
+        event.preventDefault()
+        move(index+(event.key==='ArrowLeft'?-1:1))
+      }}>
+      <div className="gallery-track" ref={full?viewer:inline}
+        onScroll={event=>{
+          const track=event.currentTarget
+          if(full!==expanded || !track.clientWidth)return
+          const next=Math.round(track.scrollLeft/track.clientWidth)
+          setIndex(Math.min(items.length-1,Math.max(0,next)))
+        }}>
+        {items.map((item,i)=>{
+          const src='/api/media/'+questionId+'/'+item.id
+          const photo=<img src={src} alt={'Photo '+(i+1)+' of '+items.length} loading={full?'eager':'lazy'} draggable={false}/>
+          return <div key={item.id} className="gallery-slide" inert={i!==index}>
+            {item.type.startsWith('video/')
+              ? i===index && full===expanded && <video controls playsInline preload="metadata" src={src} aria-label={'Video '+(i+1)+' of '+items.length}/>
+              : full ? photo : <button type="button" className="gallery-photo" onClick={enlarge} aria-label={'Enlarge photo '+(i+1)}>{photo}</button>}
+          </div>
+        })}
+      </div>
+      <button type="button" className="gallery-expand" aria-label={full?'Close viewer':'Expand media'}
+        onClick={full?()=>dialog.current?.close():enlarge}>{full?<X size={21}/>:<Expand size={19}/>}</button>
+      {multiple && <div className="gallery-controls">
+        <button type="button" aria-label="Previous attachment" aria-disabled={index===0} onClick={()=>move(index-1)}><ChevronLeft/></button>
+        <div className="gallery-dots" aria-hidden="true">{items.map((item,i)=><span key={item.id} className={i===index?'active':''}/>)}</div>
+        <span className="gallery-count" aria-live="polite" aria-atomic="true">{index+1} / {items.length}</span>
+        <button type="button" aria-label="Next attachment" aria-disabled={index===items.length-1} onClick={()=>move(index+1)}><ChevronRight/></button>
+      </div>}
+    </div>
+  }
+
+  return <div className="post-gallery">
+    {carousel(false)}
+    <dialog ref={dialog} className="media-viewer" aria-label="Media viewer"
+      onClose={()=>setExpanded(false)} onClick={event=>{if(event.target===event.currentTarget)dialog.current?.close()}}>
+      {expanded&&carousel(true)}
     </dialog>
   </div>
 }

@@ -1,18 +1,14 @@
-.home-panel {margin:16px 0;padding:18px;border:1px solid var(--line-strong);border-radius:18px;background:color-mix(in srgb,var(--primary) 6%,transparent)}
-.home-line {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.home-line>svg,.home-line small {color:var(--primary)}
-.home-line strong,.home-line small {display:block}
-.home-line strong {font-size:16px}
-.home-line small {font-weight:800;font-size:14px;letter-spacing:.12em;margin-bottom:4px}
-.home-line .text-button {margin-left:auto}
-.home-panel .stack-form {margin-top:16px}
-.home-panel p {font-size:14px}
-.stack-form select,.nearby-banner select {border:1px solid var(--line-strong);background:var(--surface,#fff);color:var(--text-strong);padding:10px;border-radius:9px;width:100%;min-width:0;font:inherit;font-size:14px}
+.stack-form select,.nearby-banner select {border:1px solid var(--line-strong);background:var(--surface,#fff);color:var(--text-strong);padding:10px;border-radius:9px;width:100%;min-width:0;font:inherit;font-size:16px}
 .stack-form select:focus-visible {outline:2px solid var(--primary)}
-.sign-in-dialog.dialog {max-height:92dvh;overflow:auto}
-.sign-in-dialog .stack-form label,.home-panel .stack-form label {font-size:14px}
-.sign-in-dialog .stack-form input {font-size:14px}
-.signup-progress {height:4px;background:var(--line-strong);margin:16px 0;border-radius:6px}
+
+.signup-progress {background:var(--line-strong);border-radius:6px}
 .signup-progress div {background:var(--brand-gradient);height:100%;border-radius:inherit}
-.sign-in-dialog .stack-form .text-button {justify-self:center}
-.dark .stack-form select,.dark .nearby-banner select {background:#152626;color:white}
+.location-search,.location-search input {min-width:0;width:100%}
+.location-results {margin-top:6px;max-height:174px;overflow:auto;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface)}
+.location-results button,.location-results p {display:flex;align-items:center;gap:12px;width:100%;padding:9px 14px;text-align:left;font-size:16px;font-weight:700}
+.location-results button:hover,.location-results button:focus-visible {background:var(--primary-soft);outline-offset:-3px}
+.location-results svg {color:var(--primary);flex:none}
+.location-results small {display:block;font-size:15px;color:var(--muted);font-weight:500}
+.stack-form:has(.location-search) {grid-template-columns:minmax(0,1fr)}
+.stack-form:has(.location-search) label,:where(.stack-form:has(.location-search)) input {font-size:16px}
+:where(.stack-form:has(.location-search)) input {min-height:46px}

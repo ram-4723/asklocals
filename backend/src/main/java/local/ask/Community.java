@@ -81,12 +81,18 @@ class Community {
     record State(String home,Collection<Place> places,Person user,boolean moderator,List<Person> people,List<Question> questions,
                  Set<String> bookmarks,Map<String,Integer> votes,List<Report> reports,Set<String> readNotifications,
                  Set<String> following,Map<String,Long> residents,List<Person> friends,
-                 List<FriendRequestView> friendRequests,Set<String> sentFriendRequests,List<GroupSummary> groups){}
+                 List<FriendRequestView> friendRequests,Set<String> sentFriendRequests,List<GroupSummary> groups,String guestName){}
 
     @GetMapping("/state")
     State state() {
         var u=accounts.current(request);
-        var questions=db.find(query(where("status").is("OPEN")),Question.class);
+        var session=request.getSession(false);
+        String guestName=session==null?null:(String)session.getAttribute("guestName");
+        if(u==null && guestName==null)
+            return new State(Places.DEFAULT,Places.all(),null,false,List.of(),List.of(),Set.of(),Map.of(),
+                List.of(),Set.of(),Set.of(),Map.of(),List.of(),List.of(),Set.of(),List.of(),null);
+        String home=guestName!=null?(String)session.getAttribute("guestHome"):u.home;
+        var questions=db.find(query(where("status").is("OPEN")).with(org.springframework.data.domain.Sort.by("createdAt").descending()),Question.class);
         var members=db.findAll(Account.class);
         Map<String,Account> memberById=new HashMap<>();
         members.forEach(member->memberById.put(member.id,member));
@@ -128,8 +134,8 @@ class Community {
                 .stream().map(item->item.recipientId).collect(java.util.stream.Collectors.toSet());
             groups=Social.groups(db,u);
         }
-        return new State(u==null || u.home==null?Places.DEFAULT:u.home,Places.all(),u==null?null:u.publicProfile(),mod,people,questions,u==null?Set.of():u.bookmarks,
-            votes,mod?db.findAll(Report.class):List.of(),u==null?Set.of():u.read,u==null?Set.of():u.following,residents,friends,friendRequests,sentFriendRequests,groups);
+        return new State(home==null?Places.DEFAULT:home,Places.all(),u==null?null:u.publicProfile(),mod,people,questions,u==null?Set.of():u.bookmarks,
+            votes,mod?db.findAll(Report.class):List.of(),u==null?Set.of():u.read,u==null?Set.of():u.following,residents,friends,friendRequests,sentFriendRequests,groups,guestName);
     }
 
     @PostMapping("/follow/{kind:place|person}/{id}")
@@ -150,10 +156,10 @@ class Community {
         if(result.getMatchedCount()==0) throw new ResponseStatusException(NOT_FOUND,"Question unavailable.");
     }
 
-    record NewQuestion(@NotBlank @Size(min=15,max=200) String title,@NotBlank @Size(min=20,max=10000) String body,
+    record NewQuestion(@NotBlank @Size(min=15,max=200) String title,@Size(max=10000) String body,
                        @NotNull @Size(max=5) List<@NotBlank @Size(max=40) String> tags,@NotBlank String placeSlug,
                        @Valid PostLocation location){}
-    record EditQuestion(@NotBlank @Size(min=15,max=200) String title,@NotBlank @Size(min=20,max=10000) String body,
+    record EditQuestion(@NotBlank @Size(min=15,max=200) String title,@Size(max=10000) String body,
                         @NotNull @Size(max=5) List<@NotBlank @Size(max=40) String> tags,@NotBlank String placeSlug,
                         @Valid PostLocation location,@NotNull @Size(max=4) List<@NotBlank @Size(max=80) String> keepMediaIds){}
     @PostMapping(value="/questions",consumes="application/json")
@@ -166,13 +172,13 @@ class Community {
         var q=new Question();
         q.author=user().publicProfile();
         q.title=input.title().strip();
-        q.body=input.body().strip();
+        q.body=Objects.toString(input.body(),"").strip();
         q.tags=input.tags();
         q.placeSlug=input.placeSlug();
         q.placeName=Places.require(q.placeSlug).name();
         q.location=cleanLocation(input.location());
-        if(q.placeName==null || q.title.length()<15 || q.body.length()<20)
-            throw new ResponseStatusException(BAD_REQUEST,"Check the place, title and details.");
+        if(q.placeName==null || q.title.length()<15)
+            throw new ResponseStatusException(BAD_REQUEST,"Check the place and question title.");
         q.slug=q.title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+","-");
         return media.attach(files, items->{q.media=items; return db.insert(q);});
     }
@@ -200,7 +206,7 @@ class Community {
         Place place=Places.require(input.placeSlug());
         PostLocation location=cleanLocation(input.location());
         question.title=input.title().strip();
-        question.body=input.body().strip();
+        question.body=Objects.toString(input.body(),"").strip();
         question.tags=input.tags().stream().map(String::strip).map(tag->tag.toLowerCase(Locale.ROOT).replaceFirst("^#", ""))
             .filter(tag->!tag.isBlank()).distinct().limit(5).toList();
         question.placeSlug=place.slug();

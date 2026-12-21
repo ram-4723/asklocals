@@ -8,9 +8,9 @@
 
 ## Features
 
-- **Neighbourhood feeds:** For You, your primary community, Nearby, Unanswered and Following. Choose from 64 neighbourhoods across Indian cities; the default community is Kopar Khairane, Navi Mumbai.
-- **Questions with context:** a 3-step ask flow (place → question → topics), up to 5 tags, up to 4 photo/video attachments, and an optional public map pin.
-- **Answers and discussion:** answers with attachments, comments on answers, and an accepted answer chosen by the question author.
+- **Neighbourhood feeds:** For You, your hometown, Nearby, Unanswered and Following. Search across Indian cities and choose a hometown. Feeds show the newest questions first.
+- **Questions with optional context:** a 3-step ask flow (place → question → topics), up to 5 tags, up to 4 photo/video attachments, and an optional public map pin.
+- **Answers and discussion:** one-at-a-time photo and video slideshows, comments grouped by answer, and an accepted answer chosen by the question author.
 - **Likes and saves:** like questions and answers, bookmark questions privately, and follow people and places.
 - **Profiles:** profile and cover photos, bio, interests, local knowledge, visibility controls, and stats.
 - **Community features:** friends and friend requests, local groups, notifications, reporting, and moderator review.
@@ -72,7 +72,8 @@ cd ../backend && TEST_MONGO_PORT=27017 ./mvnw -q verify
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/health` | Readiness check |
-| GET | `/api/state` | Places, people, visible questions, and the current session's likes, bookmarks and follows |
+| GET | `/api/state` | Place catalogue before sign-in. People and posts with a guest or member session. Personal activity for members only. |
+| POST | `/api/auth/guest` | Start a temporary browsing session without an email address |
 | POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | Accounts |
 | POST | `/api/questions` | Ask a question (JSON or multipart with files) |
 | PUT / DELETE | `/api/questions/{id}` | Author edits / hides a question |
@@ -87,7 +88,7 @@ See also [docs/LOCAL.md](docs/LOCAL.md), [docs/api-spec.md](docs/api-spec.md), [
 
 ## Deployment
 
-Spring Session MongoDB keeps sign-ins available after API restarts. A browser cookie identifies the session for up to eight hours. The first deployment requires signing in once again.
+Spring Session MongoDB keeps sign-ins available after API restarts. A browser cookie identifies the session for up to eight hours. Members and guests choose a hometown. Guests can browse without an email address. Their name, hometown and optional age and gender stay in the temporary session. Posting requires a member account.
 
 [AskLocals](https://asklocals.vercel.app) uses the frontend directory on Vercel. The API rewrite in `frontend/vercel.json` must precede the SPA fallback so sessions, uploads and API responses stay on the same origin.
 

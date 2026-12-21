@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { cityFirst, filterQuestions, notifications, cityFeed, followed, neighbours, questionsForFeed } from './community'
+import { cityFirst, filterQuestions, notifications, followed, neighbours, questionsForFeed } from './community'
 import { seedState } from './demo-data'
 
 it('filters without changing the cached question order', () => {
@@ -34,12 +34,16 @@ it('shows replies only to the question owner and excludes self replies', () => {
   expect(notifications(state)).toEqual([])
 })
 
-it('mixes four home posts with one city post and excludes other cities',()=>{
-  const places=['home','other','outside'].map(slug=>({slug,name:slug,city:slug==='outside'?'B':'A'}))
-  const posts=['outside','other','home','home','home','home','home'].map((placeSlug,i)=>({...seedState.questions[0],placeSlug,id:String(i)}))
-  expect(cityFeed(posts,places,'home').map(q=>q.id)).toEqual(['2','3','4','5','1','6'])
-  expect(cityFeed(posts,places,'outside').map(q=>q.id)).toEqual(['0'])
-  expect(cityFeed(posts.slice(0,2),places,'home').map(q=>q.id)).toEqual(['1'])
+it('keeps feeds newest first across neighbourhoods, including Nearby and Following',()=>{
+  const places=['home','one','two'].map(slug=>({slug,name:slug,city:'A'}))
+  const posts=['two','one','home','two'].map((placeSlug,i)=>({
+    ...seedState.questions[0],placeSlug,answers:[],id:String(i),createdAt:'2026-01-0'+(i+1)+'T00:00:00Z'
+  }))
+  const sorted=filterQuestions(posts)
+  for(const tab of ['all','following','unanswered','nearby']){
+    const results=questionsForFeed(sorted,places,'home',tab,places.map(p=>'place:'+p.slug),tab==='nearby')
+    expect(results.map(q=>q.id)).toEqual(tab==='nearby'?['3','1','0']:['3','2','1','0'])
+  }
 })
 
 it('shows posts from every city in For You and unanswered feeds',()=>{

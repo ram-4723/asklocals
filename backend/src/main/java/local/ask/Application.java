@@ -40,6 +40,15 @@ class RequestGuard extends OncePerRequestFilter {
                 res.sendError(429); return;
             }
         }
+        String path=req.getRequestURI();
+        if (path.startsWith("/api/media/") || path.startsWith("/api/profile/") ||
+                (path.startsWith("/api/questions/") && path.endsWith("/view"))) {
+            var session=req.getSession(false);
+            if(session==null || (session.getAttribute("uid")==null && session.getAttribute("guestName")==null)){
+                res.sendError(401);
+                return;
+            }
+        }
         chain.doFilter(req,res);
     }
 }

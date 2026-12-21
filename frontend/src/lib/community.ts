@@ -8,6 +8,7 @@ export interface State {
   following: string[]
   residents: Record<string,number>
   places: Place[]
+  guestName: string | null
   home: string
   user: Person | null
   moderator: boolean
@@ -63,24 +64,21 @@ function sendForm<T>(path:string,data:FormData,method:'POST'|'PUT',onProgress?:(
   })
 }
 
-function selectedCommunity(data: State) {
-  if (data.user) return data
-  const temporary = sessionStorage.getItem('asklocals-guest-home')
-  return temporary && data.places.some(place => place.slug === temporary)
-    ? {...data, home:temporary} : data
-}
-
 export function useCommunity() {
-  return useQuery({ queryKey: ['community'], queryFn: () => request<State>('state'), select: data => selectedCommunity(data),
+  return useQuery({ queryKey: ['community'], queryFn: () => request<State>('state'),
     refetchInterval: 15000, staleTime: 8000, retry: 1 })
 }
 
 export async function save<T = void>(path: string, body: unknown = {}): Promise<T> {
   const result = await request<T>(path, body, 'POST')
   if(path === 'auth/logout') {
+    queryClient.removeQueries({queryKey:['profile']})
     await queryClient.resetQueries({ queryKey: ['community'] })
   } else {
     await queryClient.invalidateQueries({ queryKey: ['community'] })
+  }
+  if(path==='auth/home'||path==='auth/login'||path==='auth/register'){
+    await queryClient.invalidateQueries({queryKey:['profile']})
   }
   return result
 }
@@ -175,24 +173,13 @@ export async function remove(path:string):Promise<void>{
   await queryClient.invalidateQueries({queryKey:['profile']})
 }
 
-export function cityFeed(sorted:Question[], places:Place[], home:string) {
-  const city=places.find(p=>p.slug===home)?.city
-  const areas=new Set(places.filter(p=>p.city===city).map(p=>p.slug))
-  const local=sorted.filter(q=>q.placeSlug===home)
-  const others=sorted.filter(q=>q.placeSlug!==home && areas.has(q.placeSlug))
-  const result:Question[]=[]
-  let i=0
-  for(let n=0;n<local.length;n++){
-    result.push(local[n])
-    if(n%4===3 && others[i]) result.push(others[i++])
-  }
-  return result.concat(others.slice(i))
-}
-
 export function questionsForFeed(sorted:Question[], places:Place[], home:string, tab:string, following:string[], nearby=false, area='') {
-  const city=cityFeed(sorted,places,home)
-  if(nearby) return city.filter(q=>area?q.placeSlug===area:q.placeSlug!==home)
-  if(tab==='primary') return city.filter(q=>q.placeSlug===home)
+  if(nearby) {
+    const city=places.find(p=>p.slug===home)?.city
+    const nearbySlugs=new Set(places.filter(p=>p.city===city&&p.slug!==home).map(p=>p.slug))
+    return sorted.filter(q=>nearbySlugs.has(q.placeSlug)&&(!area||q.placeSlug===area))
+  }
+  if(tab==='primary') return sorted.filter(q=>q.placeSlug===home)
   if(tab==='unanswered') return sorted.filter(q=>!q.answers.length)
   if(tab==='following') return followed(sorted,following)
   return sorted

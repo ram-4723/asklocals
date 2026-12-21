@@ -1,3 +1,4 @@
+import { LocationFields } from '../components/Home'
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -134,7 +135,7 @@ export function ProfilePage(){
     </div>
     <section id="profile-panel" className="profile-tab-panel" role="tabpanel" aria-labelledby={`profile-tab-${tab}`}>
       {tab==='overview'&&<div className="profile-overview-grid">
-        <article className="profile-info-card profile-local-card"><span className="profile-card-icon"><MapPin size={18}/></span><h2>Neighbourhood</h2><p>{detailPlace}{profile.city&&profile.primaryCommunity&&profile.city!==profile.primaryCommunity?', '+profile.city:''}</p>{profile.owner&&<Link to="/profile/edit">Change your community <ArrowRight size={14}/></Link>}</article>
+        <article className="profile-info-card profile-local-card"><span className="profile-card-icon"><MapPin size={18}/></span><h2>Neighbourhood</h2><p>{detailPlace}{profile.city&&profile.primaryCommunity&&profile.city!==profile.primaryCommunity?', '+profile.city:''}</p>{profile.owner&&<Link to="/profile/edit">Change your hometown <ArrowRight size={14}/></Link>}</article>
         {profile.visibility.hobbies&&profile.hobbies.length>0&&<article className="profile-info-card"><span className="profile-card-icon"><Sparkles size={18}/></span><h2>Hobbies</h2><Tags items={profile.hobbies}/></article>}
         {profile.visibility.interests&&profile.interests.length>0&&<article className="profile-info-card"><span className="profile-card-icon"><Heart size={18}/></span><h2>Interests</h2><Tags items={profile.interests}/></article>}
         {profile.visibility.favouriteFoods&&profile.favouriteFoods.length>0&&<article className="profile-info-card"><span className="profile-card-icon"><Heart size={18}/></span><h2>Favourite food</h2><Tags items={profile.favouriteFoods}/></article>}
@@ -161,7 +162,6 @@ export function ProfilePage(){
 
 function ProfileEditor({profile}:{profile:ProfileView}){
   const navigate=useNavigate()
-  const places=useCommunity().data!.places
   const [formError,setFormError]=useState('')
   const [upload,setUpload]=useState<{slot:'avatar'|'cover';progress:number}|null>(null)
   const [imageError,setImageError]=useState('')
@@ -223,7 +223,7 @@ function ProfileEditor({profile}:{profile:ProfileView}){
         <div className="profile-form-grid"><label>Display name<input maxLength={50} {...register('displayName')}/>{errors.displayName&&<small role="alert">{errors.displayName.message}</small>}</label><label>Username<input maxLength={30} autoComplete="username" {...register('username')}/>{errors.username&&<small role="alert">{errors.username.message}</small>}</label><label className="span-2">Headline<input maxLength={100} placeholder="Exploring my city and sharing local tips." {...register('headline')}/><small>{watched.headline?.length??0}/100</small></label><label className="span-2">About me<textarea rows={4} maxLength={300} placeholder="Tell your neighbours a little about yourself…" {...register('bio')}/><small>{watched.bio?.length??0}/300</small>{errors.bio&&<small role="alert">{errors.bio.message}</small>}</label></div>
       </section>
       <section className="profile-edit-section"><div className="profile-edit-section-heading"><span>03</span><div><h2>Neighbourhood</h2><p>Choose a community, not a street address. Your city is shown separately.</p></div></div>
-        <label className="profile-location-select">Primary residential community<select {...register('homeLocationId')}>{places.map(place=><option key={place.slug} value={place.slug}>{place.name}, {place.city}</option>)}</select></label>
+        <div className="stack-form"><LocationFields value={watched.homeLocationId} change={value=>setValue('homeLocationId',value,{shouldDirty:true,shouldValidate:true})}/></div>
       </section>
       <section className="profile-edit-section"><div className="profile-edit-section-heading"><span>04</span><div><h2>About me</h2><p>Optional details help neighbours find common ground.</p></div></div>
         <div className="profile-edit-stack"><ChipEditor label="Favourite food" value={watched.favouriteFoods??[]} suggestions={ideas.food} max={12} onChange={items=>setValue('favouriteFoods',items,{shouldDirty:true,shouldValidate:true})}/>

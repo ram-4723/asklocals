@@ -59,9 +59,37 @@ class CommunityTest {
         return result(mvc.perform(get("/api/state").cookie(session))).at("/user/id").asText();
     }
 
+    Cookie guestSession() throws Exception {
+        return send(GUEST,"auth/guest",Map.of("name","Visitor","home","nerul","age",30,"gender","woman"))
+            .andExpect(status().isOk()).andReturn().getResponse().getCookie("SESSION");
+    }
+
+    @Test void guestCanBrowseWithoutAnAccount() throws Exception {
+        var account=register("neighbour");
+        var post=result(send(account,"questions",Map.of("title","Where do you get local news?",
+            "placeSlug","vashi","tags",List.of())));
+        var before=result(mvc.perform(get("/api/state")));
+        assertTrue(before.path("people").isEmpty());
+        assertTrue(before.path("questions").isEmpty());
+        assertTrue(before.path("places").size()>0);
+        var visitor=guestSession();
+        var state=result(mvc.perform(get("/api/state").cookie(visitor)));
+        assertEquals("Visitor",state.path("guestName").asText());
+        assertEquals("nerul",state.path("home").asText());
+        assertTrue(state.path("user").isNull());
+        assertFalse(state.path("questions").isEmpty());
+        assertTrue(state.findValues("age").isEmpty());
+        assertTrue(state.findValues("gender").isEmpty());
+        send(visitor,"questions/"+post.path("id").asText()+"/bookmark",Map.of()).andExpect(status().isUnauthorized());
+        send(visitor,"auth/home",Map.of("home","vashi")).andExpect(status().isOk());
+        assertEquals("vashi",result(mvc.perform(get("/api/state").cookie(visitor))).path("home").asText());
+        send(visitor,"auth/logout",Map.of()).andExpect(status().isOk());
+        assertTrue(result(mvc.perform(get("/api/state").cookie(visitor))).path("questions").isEmpty());
+    }
+
     @Test void mediaVisibilityAndRanges() throws Exception {
         var u=register("photo");
-        var body=json.writeValueAsBytes(Map.of("title","Where is this coffee shop?","body","I took this photo near the market.","tags",List.of(),"placeSlug","mg-road"));
+        var body=json.writeValueAsBytes(Map.of("title","Where is this coffee shop?","tags",List.of(),"placeSlug","mg-road"));
         var image=new java.io.ByteArrayOutputStream();
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(3,3,1),"png",image);
         var part=new org.springframework.mock.web.MockMultipartFile("post","post.json","application/json",body);
@@ -73,13 +101,14 @@ class CommunityTest {
         var q=result(mvc.perform(multipart("/api/questions").file(part).file(photo).cookie(u).header("X-AskLocals","1")));
         String id=q.get("id").asText();
         String path="/api/media/"+id+"/"+q.at("/media/0/id").asText();
-        mvc.perform(get(path)).andExpect(status().isOk()).andExpect(content().bytes(image.toByteArray()));
-        mvc.perform(get(path).header("Range","bytes=2-7")).andExpect(status().isPartialContent())
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).cookie(guestSession())).andExpect(status().isOk()).andExpect(content().bytes(image.toByteArray()));
+        mvc.perform(get(path).cookie(u).header("Range","bytes=2-7")).andExpect(status().isPartialContent())
             .andExpect(content().bytes(Arrays.copyOfRange(image.toByteArray(),2,8)));
         var hidden=db.getCollection("questions").find(new org.bson.Document("_id",id)).first();
         hidden.put("status","HIDDEN");
         db.getCollection("questions").replaceOne(new org.bson.Document("_id",id),hidden);
-        mvc.perform(get(path)).andExpect(status().isNotFound());
+        mvc.perform(get(path).cookie(u)).andExpect(status().isNotFound());
     }
 
     @Test void homeIsValidatedAndDemographicsArePrivate() throws Exception {
@@ -199,7 +228,7 @@ class CommunityTest {
 
     @Test void profileEditingAndPrivacyAreEnforcedByApi() throws Exception {
         var owner=register("profile-owner");
-        var guest=GUEST;
+        var guest=guestSession();
         mvc.perform(get("/api/profile/me").cookie(guest)).andExpect(status().isUnauthorized());
         Map<String,Object> update=new HashMap<>();
         update.put("displayName","Profile Owner");update.put("username","profile-owner-test");update.put("homeLocationId","vashi");
@@ -213,7 +242,7 @@ class CommunityTest {
         var own=result(put(owner,"profile/me",update));
         assertEquals("vashi",own.get("homeLocationId").asText());
         assertEquals("I like helping people find the good places nearby.",own.get("bio").asText());
-        var publicView=result(mvc.perform(get("/api/profile/profile-owner-test")));
+        var publicView=result(mvc.perform(get("/api/profile/profile-owner-test").cookie(guest)));
         assertEquals("",publicView.get("bio").asText());
         assertEquals(1,publicView.get("favouriteFoods").size());
         assertEquals("",publicView.get("homeLocationId").asText());
@@ -223,7 +252,7 @@ class CommunityTest {
 
         update.put("profilePublic",false);
         put(owner,"profile/me",update).andExpect(status().isOk());
-        mvc.perform(get("/api/profile/profile-owner-test")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/profile/profile-owner-test").cookie(guest)).andExpect(status().isNotFound());
         assertFalse(result(mvc.perform(get("/api/profile/me").cookie(owner))).get("profilePublic").asBoolean());
     }
 
@@ -285,6 +314,24 @@ class CommunityTest {
         assertNotNull(saved);
         assertTrue(saved.answers.isEmpty());
         assertNull(saved.acceptedAnswerId);
+    }
+
+    @Test void questionContextIsOptional() throws Exception {
+        var owner=register("context");
+        Map<String,Object> input=new HashMap<>();
+        input.put("title","Where can I get fresh bread?");
+        input.put("placeSlug","vashi");
+        input.put("tags",List.of());
+        var created=result(send(owner,"questions",input));
+        assertEquals("",created.get("body").asText());
+        String path="questions/"+created.get("id").asText();
+        input.put("keepMediaIds",List.of());
+        input.put("body","Today");
+        assertEquals("Today",result(put(owner,path,input)).get("body").asText());
+        input.put("body","   ");
+        assertEquals("",result(put(owner,path,input)).get("body").asText());
+        input.put("body","x".repeat(10001));
+        put(owner,path,input).andExpect(status().isBadRequest());
     }
 
     @Test void legacyVotesAndLikes() throws Exception {

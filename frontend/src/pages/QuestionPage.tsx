@@ -1,3 +1,4 @@
+import { LocationFields } from '../components/Home'
 import { Picker, MediaGallery } from '../components/Media';
 import { useMutation } from '@tanstack/react-query';
 import type { Question } from '../types';
@@ -43,11 +44,31 @@ function AnswerComposer({ questionId, onDone, expanded, onToggle }: { questionId
 }
 
 function AnswerCard({ answer, questionId, canAccept, accepted }: { answer: Answer; questionId: string; canAccept: boolean; accepted: boolean }) {
-  const [commenting, setCommenting] = useState(false); const [comment, setComment] = useState(''); const { user, openSignIn } = useAuth(); 
+  const {user,openSignIn}=useAuth()
+  const [commenting,setCommenting]=useState(false)
+  const [comment,setComment]=useState('')
+  const [sending,setSending]=useState(false)
+  const commentButton=useRef<HTMLButtonElement>(null)
   const [deleting,setDeleting]=useState(false)
   const commentInputId='comment-'+answer.id
   const isAnswerAuthor=user?.id===answer.author.id
-  const submitComment = async (event: FormEvent) => { event.preventDefault(); if (!user) { openSignIn(); return; } if (comment.trim().length < 3) return; if (!await action('questions/'+questionId+'/comments/'+answer.id,{body:comment.trim()})) return; setComment(''); setCommenting(false);  };
+  function closeComment(){
+    setCommenting(false)
+    commentButton.current?.focus({preventScroll:true})
+  }
+  async function submitComment(event:FormEvent){
+    event.preventDefault()
+    if(!user){openSignIn();return}
+    const body=comment.trim()
+    if(sending||body.length<3)return
+    setSending(true)
+    try{
+      if(await action('questions/'+questionId+'/comments/'+answer.id,{body})){
+        setComment('')
+        closeComment()
+      }
+    }finally{setSending(false)}
+  }
   const accept = () => { if (canAccept) { action('questions/'+questionId+'/accept/'+answer.id);  } else openSignIn(); };
   const deleteOwnAnswer=async()=>{
     if(!isAnswerAuthor||deleting||!window.confirm('Delete this answer and its attachments?'))return
@@ -59,9 +80,39 @@ function AnswerCard({ answer, questionId, canAccept, accepted }: { answer: Answe
       <div className="answer-author-row"><Avatar initials={answer.author.initials} color={answer.author.avatarColor} imageUrl={answer.author.avatarUrl}/><div><Link to={`/people/${answer.author.username}`} className="answer-author-name">{answer.author.displayName}</Link><span className="answer-author-detail">{answer.author.verifiedLocal && <><BadgeCheck size={13}/>Local to {answer.author.area}</>}<span>·</span>{ago(answer.createdAt)}</span></div>{accepted && <span className="accepted-badge"><CheckCircle2 size={15}/>Accepted locally</span>}</div>
       <p className="answer-body">{answer.body}</p>
       <MediaGallery questionId={questionId} items={answer.media}/>
-      <div className="answer-actions"><VoteControl questionId={questionId} targetType="ANSWER" targetId={answer.id} score={answer.score}/><button className="text-button" type="button" aria-expanded={commenting} aria-controls={commentInputId} onClick={() => setCommenting(value => !value)}><MessageCircle size={18}/> Add a comment</button>{canAccept && !accepted && <button className="text-button accept-action" type="button" onClick={accept}><Check size={17}/> Mark as helpful</button>}{isAnswerAuthor&&<button className="answer-delete-button" type="button" disabled={deleting} onClick={deleteOwnAnswer}><Trash2 size={17}/>{deleting?'Deleting answer…':'Delete answer'}</button>}</div>
-      {answer.comments.map(item => <div className="answer-comment" key={item.id}><span className="comment-rail"/><div className="comment-content"><b>{item.author.displayName}</b><span>{item.body}</span><small>{ago(item.createdAt)}</small></div></div>)}
-      {commenting && <form className="comment-form" onSubmit={submitComment}><label htmlFor={commentInputId}>Your comment</label><div className="comment-compose"><textarea id={commentInputId} rows={3} placeholder="Share a thoughtful reply..." value={comment} onChange={event => setComment(event.target.value)}/><button className="button primary-button comment-submit" type="submit">Post comment <ArrowRight size={18}/></button></div></form>}
+      <div className="answer-actions">
+        <VoteControl questionId={questionId} targetType="ANSWER" targetId={answer.id} score={answer.score}/>
+        <button ref={commentButton} className="text-button" type="button" aria-expanded={commenting}
+          aria-controls={commenting?commentInputId:undefined} disabled={sending}
+          onClick={()=>user?setCommenting(!commenting):openSignIn()}>
+          <MessageCircle size={18}/> {commenting?'Hide editor':'Add a comment'}
+        </button>
+        {canAccept && !accepted && <button className="text-button accept-action" type="button" onClick={accept}><Check size={17}/> Mark as helpful</button>}
+        {isAnswerAuthor&&<button className="answer-delete-button" type="button" disabled={deleting} onClick={deleteOwnAnswer}><Trash2 size={17}/>{deleting?'Deleting answer…':'Delete answer'}</button>}
+      </div>
+      {commenting && user && <form className="comment-form" onSubmit={submitComment}>
+        <label htmlFor={commentInputId}>Your comment</label>
+        <textarea id={commentInputId} rows={3} autoFocus required minLength={3} maxLength={8000}
+          readOnly={sending} placeholder="Write a comment…" value={comment} onChange={event=>setComment(event.target.value)}
+          onKeyDown={event=>{if(event.key==='Escape'&&!sending)closeComment()}}/>
+        <div className="comment-footer">
+          {comment.length>0&&comment.trim().length<3&&<span>Enter at least 3 characters.</span>}
+          <button className="text-button" type="button" disabled={sending} onClick={()=>{setComment('');closeComment()}}>Cancel</button>
+          <button className="button primary-button" type="submit" disabled={sending||comment.trim().length<3}>{sending?'Posting…':'Post comment'}</button>
+        </div>
+      </form>}
+      {answer.comments.length>0&&<section className="answer-comments" aria-labelledby={'comments-'+answer.id}>
+        <h3 id={'comments-'+answer.id}>{answer.comments.length} {answer.comments.length===1?'comment':'comments'}</h3>
+        <ol>{answer.comments.map(item=><li key={item.id}>
+          <Avatar initials={item.author.initials} color={item.author.avatarColor} imageUrl={item.author.avatarUrl}/>
+          <div className="comment-content">
+            <div><Link to={'/people/'+item.author.username}>{item.author.displayName}</Link>
+              <time dateTime={item.createdAt} title={new Date(item.createdAt).toLocaleString()}>{ago(item.createdAt)}</time>
+            </div>
+            <p>{item.body}</p>
+          </div>
+        </li>)}</ol>
+      </section>}
     </div>
   </article>;
 }
@@ -119,7 +170,7 @@ export function QuestionPage() {
       <h1>{question.title}</h1>
       <div className="detail-author-line"><Avatar initials={question.author.initials} color={question.author.avatarColor} imageUrl={question.author.avatarUrl}/><span><Link to={`/people/${question.author.username}`}>{question.author.displayName}</Link>{question.author.verifiedLocal && <span className="detail-local"><BadgeCheck size={13}/>Local to {question.author.area}</span>}<small>Asked {ago(question.createdAt)}</small></span></div>
       {canManage&&<div className="question-owner-actions"><Link className="button button-outline" to={`/q/${question.id}/edit`}><Pencil size={17}/> Edit question</Link><button className="owner-delete-button" type="button" disabled={deleting} onClick={deleteOwnQuestion}><Trash2 size={17}/>{deleting?'Deleting question…':'Delete question'}</button></div>}
-      <p className="question-full-body">{question.body}</p>
+      {question.body&&<p className="question-full-body">{question.body}</p>}
       <MediaGallery questionId={question.id} items={question.media}/>
       {question.location&&<PublicPlacePin location={question.location} city={data?.places.find(p=>p.slug===question.placeSlug)?.city??'Navi Mumbai'}/>}
       <div className="question-tags detail-tags">{question.tags.map(tag => <Link key={tag} className="tag-chip" to={`/search?q=${encodeURIComponent(tag)}`}>#{tag}</Link>)}</div>
@@ -156,11 +207,11 @@ export function AskPage() {
 
   const place = places.find(item => item.slug === placeSlug)!;
   const all = useCommunity().data!.questions; const duplicates = title.trim().length >= 5 ? getQuestionSuggestions(title,all) : [];
-  const [posting,setPosting]=useState(false); const [uploadProgress,setUploadProgress]=useState<number|null>(null); const next = async () => { setError(''); if (step === 1) { setStep(2); return; } if (step === 2) { if (title.trim().length < 15) { setError('Question titles need at least 15 characters.'); return; } if (body.trim().length < 20) { setError('Add a little more context (at least 20 characters).'); return; } setStep(3); return; } if (!user) { openSignIn(); return; } if(posting)return; setPosting(true); try {const question = await publishWithProgress<Question>("questions",{ title: title.trim(), body: body.trim(), tags: tags.split(',').map(tag => tag.trim().toLowerCase().replace(/^#/, '')).filter(Boolean).slice(0, 5), placeSlug, location },files,setUploadProgress);  navigate(`/q/${question.id}/${question.slug}`); }catch(err){setError((err as Error).message)}finally{setPosting(false);setUploadProgress(null)} };
+  const [posting,setPosting]=useState(false); const [uploadProgress,setUploadProgress]=useState<number|null>(null); const next = async () => { setError(''); if (step === 1) { setStep(2); return; } if (step === 2) { if (title.trim().length < 15) { setError('Question titles need at least 15 characters.'); return; } setStep(3); return; } if (!user) { openSignIn(); return; } if(posting)return; setPosting(true); try {const question = await publishWithProgress<Question>("questions",{ title: title.trim(), body: body.trim(), tags: tags.split(',').map(tag => tag.trim().toLowerCase().replace(/^#/, '')).filter(Boolean).slice(0, 5), placeSlug, location },files,setUploadProgress);  navigate(`/q/${question.id}/${question.slug}`); }catch(err){setError((err as Error).message)}finally{setPosting(false);setUploadProgress(null)} };
   return <div className="ask-page page-enter"><Link to="/" className="back-link"><ArrowLeft size={15}/> Back to the feed</Link><div className="ask-page-intro"><span className="eyebrow"><MessageCircleQuestion size={13}/> ASK YOUR NEIGHBOURHOOD</span><h1>Good questions make<br/><em>good neighbours.</em></h1><p>A little context helps someone nearby give you a genuinely useful answer.</p></div><section className="ask-card"><div className="ask-progress"><span className="progress-caption">STEP {step} OF 3</span><div className="progress-track"><span style={{ width: `${step * 33.333}%` }}/></div><div className="progress-labels"><span className={step >= 1 ? 'done' : ''}>The place</span><span className={step >= 2 ? 'done' : ''}>Your question</span><span className={step >= 3 ? 'done' : ''}>A few details</span></div></div>
-      {step === 1 && <div className="ask-step"><span className="step-icon"><MapPin size={18}/></span><span className="eyebrow">FIRST, SET THE SCENE</span><h2>Where is this about?</h2><p>Choose a neighbourhood so nearby people can find your question. Add a public map pin later if a specific place helps.</p><label className="field-label" htmlFor="ask-place">Neighbourhood</label><select id="ask-place" value={placeSlug} onChange={event=>{setPlaceSlug(event.target.value);setLocation(null)}}>{places.map(item => <option value={item.slug} key={item.slug}>{item.name}, {item.city}</option>)}</select><button className="button primary-button ask-next" onClick={next}>Continue <ArrowRight size={16}/></button></div>}
-      {step === 2 && <div className="ask-step"><button className="text-button step-back" disabled={optimizing||posting} onClick={() => setStep(1)}><ArrowLeft size={14}/> Change place</button><span className="ask-place-chip"><MapPin size={13}/>{place.name}</span><span className="eyebrow">WHAT WOULD YOU LIKE TO KNOW?</span><h2>Ask the thing you’re wondering.</h2><label className="field-label" htmlFor="question-title">A clear, specific question</label><input id="question-title" className="large-field" maxLength={MAX_TITLE} value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Best filter coffee before work near the station?"/><span className="field-hint">{title.length}/{MAX_TITLE} · {title.length>=180?'Keep the question short and put details below.':'At least 15 characters'}</span><label className="field-label body-label" htmlFor="question-body">A little context</label><textarea id="question-body" rows={5} maxLength={10000} value={body} onChange={event => setBody(event.target.value)} placeholder="Add the details that might help a neighbour give you a great answer..."/><span className="field-hint">{body.length}/10,000 · At least 20 characters</span><Picker files={files} change={setFiles} onBusy={setOptimizing} disabled={posting}/><PostLocationField center={cityCenter(place.city)} value={location} onChange={setLocation}/>{duplicates.length > 0 && <div className="duplicate-suggestions"><div className="duplicate-title"><Sparkles size={15}/><b>A neighbour may have asked something similar</b></div>{duplicates.slice(0, 2).map(item => <Link to={`/q/${item.id}/${item.slug}`} key={item.id}>{item.title}<ArrowRight size={13}/></Link>)}</div>}{error && <p className="form-error" role="alert">{error}</p>}<button className="button primary-button ask-next" disabled={optimizing||posting} onClick={next}>Add a few details <ArrowRight size={16}/></button></div>}
-      {step === 3 && <div className="ask-step"><button className="text-button step-back" disabled={posting} onClick={() => setStep(2)}><ArrowLeft size={14}/> Edit question</button><span className="eyebrow">MAKE IT EASY TO FIND</span><h2>Add a couple of helpful topics.</h2><p>Tags connect your question to other neighbours looking for the same thing.</p><label className="field-label" htmlFor="question-tags">Topics, separated by commas</label><input id="question-tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="coffee, breakfast, early-morning"/><span className="field-hint">Up to 5 topics. You can skip this.</span><div className="ask-preview"><span className="eyebrow">YOUR QUESTION</span><h3>{title}</h3><p>{body}</p><Picker files={files}/><span><MapPin size={13}/>{place.name}, {place.city}{location?' · map pin included':''}</span></div>{uploadProgress!==null&&<div className="media-upload-progress" role="status"><span>Uploading attachments · {uploadProgress}%</span><progress max="100" value={uploadProgress}/></div>}{error && <p className="form-error" role="alert">{error}</p>}<button className="button primary-button ask-next" disabled={posting} onClick={next}>{posting ? uploadProgress===null?"Sharing…":`Uploading ${uploadProgress}%` : user ? 'Share with neighbours' : 'Sign in to share'} <ArrowRight size={16}/></button></div>}
+      {step === 1 && <div className="ask-step"><span className="step-icon"><MapPin size={18}/></span><span className="eyebrow">FIRST, SET THE SCENE</span><h2>Where is this about?</h2><p>Choose a neighbourhood so nearby people can find your question. Add a public map pin later if a specific place helps.</p><div className="stack-form"><LocationFields value={placeSlug} change={slug=>{if(slug!==placeSlug){setPlaceSlug(slug);setLocation(null)}}}/></div><button className="button primary-button ask-next" onClick={next}>Continue <ArrowRight size={16}/></button></div>}
+      {step === 2 && <div className="ask-step"><button className="text-button step-back" disabled={optimizing||posting} onClick={() => setStep(1)}><ArrowLeft size={14}/> Change place</button><span className="ask-place-chip"><MapPin size={13}/>{place.name}</span><span className="eyebrow">WHAT WOULD YOU LIKE TO KNOW?</span><h2>Ask the thing you’re wondering.</h2><label className="field-label" htmlFor="question-title">A clear, specific question</label><input id="question-title" className="large-field" maxLength={MAX_TITLE} value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Best filter coffee before work near the station?"/><span className="field-hint">{title.length}/{MAX_TITLE} · {title.length>=180?'Keep the question short and put details below.':'At least 15 characters'}</span><label className="field-label body-label" htmlFor="question-body">A little context (optional)</label><textarea id="question-body" rows={5} maxLength={10000} value={body} onChange={event => setBody(event.target.value)} placeholder="Add the details that might help a neighbour give you a great answer..."/><span className="field-hint">{body.length}/10,000</span><Picker files={files} change={setFiles} onBusy={setOptimizing} disabled={posting}/><PostLocationField center={cityCenter(place.city)} value={location} onChange={setLocation}/>{duplicates.length > 0 && <div className="duplicate-suggestions"><div className="duplicate-title"><Sparkles size={15}/><b>A neighbour may have asked something similar</b></div>{duplicates.slice(0, 2).map(item => <Link to={`/q/${item.id}/${item.slug}`} key={item.id}>{item.title}<ArrowRight size={13}/></Link>)}</div>}{error && <p className="form-error" role="alert">{error}</p>}<button className="button primary-button ask-next" disabled={optimizing||posting} onClick={next}>Add a few details <ArrowRight size={16}/></button></div>}
+      {step === 3 && <div className="ask-step"><button className="text-button step-back" disabled={posting} onClick={() => setStep(2)}><ArrowLeft size={14}/> Edit question</button><span className="eyebrow">MAKE IT EASY TO FIND</span><h2>Add a couple of helpful topics.</h2><p>Tags connect your question to other neighbours looking for the same thing.</p><label className="field-label" htmlFor="question-tags">Topics, separated by commas</label><input id="question-tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="coffee, breakfast, early-morning"/><span className="field-hint">Up to 5 topics. You can skip this.</span><div className="ask-preview"><span className="eyebrow">YOUR QUESTION</span><h3>{title}</h3>{body.trim()&&<p>{body}</p>}<Picker files={files}/><span><MapPin size={13}/>{place.name}, {place.city}{location?' · map pin included':''}</span></div>{uploadProgress!==null&&<div className="media-upload-progress" role="status"><span>Uploading attachments · {uploadProgress}%</span><progress max="100" value={uploadProgress}/></div>}{error && <p className="form-error" role="alert">{error}</p>}<button className="button primary-button ask-next" disabled={posting} onClick={next}>{posting ? uploadProgress===null?"Sharing…":`Uploading ${uploadProgress}%` : user ? 'Share with neighbours' : 'Sign in to share'} <ArrowRight size={16}/></button></div>}
     </section><p className="ask-kindness">Ask with care. Answer with kindness. That’s how local knowledge grows.</p></div>;
 }
 
@@ -193,7 +244,6 @@ function EditQuestionForm({question}:{question:Question}){
     event.preventDefault()
     if(saving||optimizing)return
     if(title.trim().length<15){setError('Question titles need at least 15 characters.');return}
-    if(body.trim().length<20){setError('Add at least 20 characters of context.');return}
     setSaving(true);setError('')
     const payload={title:title.trim(),body:body.trim(),placeSlug,tags:tags.split(',').map(tag=>tag.trim().toLowerCase().replace(/^#/, '')).filter(Boolean).slice(0,5),location,keepMediaIds:keepMedia}
     try{const updated=await editQuestion<Question>(question.id,payload,files,setUploadProgress);navigate(`/q/${updated.id}/${updated.slug}`)}
@@ -205,14 +255,13 @@ function EditQuestionForm({question}:{question:Question}){
     <div className="ask-page-intro"><span className="eyebrow"><Pencil size={13}/> YOUR QUESTION</span><h1>Make an update<br/><em>for your neighbours.</em></h1><p>You can edit the wording, neighbourhood, map pin, and attached media.</p></div>
     <form className="ask-card edit-question-card" onSubmit={submit}>
       <div className="ask-step">
-        <label className="field-label" htmlFor="edit-place">Neighbourhood</label>
-        <select id="edit-place" value={placeSlug} onChange={event=>{setPlaceSlug(event.target.value);setLocation(null)}}>{placeOptions.map(item=><option key={item.slug} value={item.slug}>{item.name}, {item.city}</option>)}</select>
+        <div className="stack-form"><LocationFields value={placeSlug} change={slug=>{if(slug!==placeSlug){setPlaceSlug(slug);setLocation(null)}}}/></div>
         <label className="field-label" htmlFor="edit-title">Question</label>
         <input id="edit-title" className="large-field" maxLength={MAX_TITLE} value={title} onChange={event=>setTitle(event.target.value)}/>
         <span className="field-hint">{title.length}/{MAX_TITLE} · {title.length>=180?'Keep the question short and put details below.':'At least 15 characters'}</span>
-        <label className="field-label body-label" htmlFor="edit-body">Details</label>
+        <label className="field-label body-label" htmlFor="edit-body">A little context (optional)</label>
         <textarea id="edit-body" rows={6} maxLength={10000} value={body} onChange={event=>setBody(event.target.value)}/>
-        <span className="field-hint">{body.length}/10,000 · At least 20 characters</span>
+        <span className="field-hint">{body.length}/10,000</span>
         <label className="field-label" htmlFor="edit-tags">Topics, separated by commas</label>
         <input id="edit-tags" value={tags} onChange={event=>setTags(event.target.value)} placeholder="food, transport, community"/>
         <PostLocationField center={cityCenter(place.city)} value={location} onChange={setLocation}/>

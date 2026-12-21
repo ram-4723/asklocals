@@ -26,11 +26,12 @@ Run npm run lint, npm run typecheck, npm test and npm run build in frontend. For
 
 ## Implemented API
 
-GET /api/state returns public profiles and visible conversations plus the current session's bookmarks, likes, read notifications and moderator queue where permitted. The app refreshes every 15 seconds and after changes. POST requests require X-AskLocals set to 1. Cross-origin access is disabled. Spring Session stores sessions in MongoDB so API restarts preserve sign-ins. The HttpOnly cookie lasts eight hours. The server expires idle sessions after eight hours. Logout invalidates the session immediately.
+Before sign-in, GET /api/state returns the place catalogue with empty community data. A valid guest or member session unlocks profiles, photos, videos and questions. With a session, GET /api/state returns public profiles and visible conversations plus the current session's bookmarks, likes, read notifications and moderator queue where permitted. The app refreshes every 15 seconds and after changes. POST requests require X-AskLocals set to 1. Cross-origin access is disabled. Spring Session stores sessions in MongoDB so API restarts preserve sign-ins. The HttpOnly cookie lasts eight hours. The server expires idle sessions after eight hours. Logout invalidates the session immediately.
 
-- /api/auth/register, /api/auth/login and /api/auth/logout manage email and password sessions.
+- POST /api/auth/guest accepts a display name, hometown and optional age and gender. These are session-only. Guests can read posts but need an account to publish or interact.
+- /api/auth/register, /api/auth/login and /api/auth/logout manage email and password sessions. Registration and manual sign-in ask for a city and neighbourhood. The selected neighbourhood is the hometown shown in Explore Communities. Returning members can confirm or change their saved choice via /api/auth/home. Restoring a session skips this step.
 - /api/profile/me reads or updates the signed-in member's profile. /api/profile/{username} returns the public profile with privacy fields filtered on the server. /api/profile/media/{avatar|cover} uploads or removes the member's own JPEG/PNG image; GET /api/profile/media/{id} serves it only while its profile visibility allows it.
-- /api/questions creates a question in one of the neighbourhoods in Places.java. A question may include an optional location object with latitude, longitude and a public label. Exact map coordinates are visible on the post, so members should pin a public place rather than a home.
+- /api/questions creates a question in one of the neighbourhoods in Places.java. The question title is required (15–200 characters). Context is optional on create and edit, up to 10,000 characters. Published questions and answers display one attachment at a time. Swipe or use the arrow controls to browse, and select a photo to enlarge it. Each answer has its own comment thread. A question may include an optional location object with latitude, longitude and a public label. Exact map coordinates are visible on the post, so members should pin a public place rather than a home.
 - PUT and DELETE /api/questions/{id} let only the question's author update or hide that post. Updates can keep or replace up to four attachments; removed files are deleted from GridFS once nothing references them.
 - /api/questions/{id}/answers, /comments/{answerId}, /accept/{answerId}, /vote/{targetId}/{value}, /bookmark and /reports are conversation operations under the same question prefix. Only an answer's author may delete it with DELETE /api/questions/{id}/answers/{answerId}; deleting an accepted answer clears the accepted-answer marker.
 - /api/read stores notification read status. POST /api/reports/{id}/RESOLVED hides the question. REJECTED dismisses a report. Only accounts with moderator true in MongoDB may review reports. Registration never grants this flag.
@@ -59,9 +60,9 @@ Both editors optimize selected files locally before uploading. Source limits are
 
 ## Home feed and onboarding
 
-Kopar Khairane in Navi Mumbai is the default for guests, new members and older accounts without a saved selection. The server validates stable neighbourhood IDs and derives the city from the catalogue. POST /api/auth/home changes the signed-in member’s home. Guests can browse other places without saving them. Profiles show the city. Optional age and gender stay in the account record and are excluded from feed and profile responses.
+Kopar Khairane in Navi Mumbai is the default for guests, new members and older accounts without a saved selection. The server validates stable neighbourhood IDs and derives the city from the catalogue. POST /api/auth/home changes the signed-in member’s home. For guests the same endpoint saves a hometown just for the session. Profiles show the city. Optional age and gender stay in the account record and are excluded from feed and profile responses.
 
-For You shows public questions from every city in oldest-first order, so a post can reach members outside its neighbourhood. The Explore sort menu can switch between oldest first, newest first and most helpful. Unanswered also spans all cities. The Primary and Nearby tabs stay location-scoped, and Following shows posts from followed places and people. Search and place pages allow exploring outside the home city. This is browser-side personalization of public content, not an access boundary or GPS-based distance ranking.
+For You shows public questions from every city in newest-first order, so a post can reach members outside its neighbourhood. The Explore sort menu can switch between oldest first, newest first and most helpful. Unanswered also spans all cities. The hometown and Nearby tabs stay location-scoped, and Following shows posts from followed places and people. Search and place pages allow exploring outside the home city. This is browser-side personalization of public content, not an access boundary or GPS-based distance ranking.
 
 ## Community dashboard
 
@@ -69,7 +70,7 @@ The shared shell and home feed use the responsive community dashboard. Plus Jaka
 
 Question pins use Leaflet and the standard OpenStreetMap raster tile service. The map shows OpenStreetMap attribution. Tile availability is best effort and depends on the public service; no map provider key is required.
 
-The dashboard community switcher lets guests browse a selected neighbourhood in the current browser tab. A signed-in member can make that neighbourhood their home. For You includes public questions from all supported cities. Explore searches public questions, people and places.
+The dashboard community switcher lets guests browse a selected neighbourhood for their guest session. A signed-in member can make that neighbourhood their home. For You includes public questions from all supported cities. Explore searches public questions, people and places.
 
 ## Profiles
 

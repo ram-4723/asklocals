@@ -83,8 +83,28 @@ class Accounts {
 
     record Home(@NotBlank String home) {}
 
+    record Guest(@NotBlank @Size(max=50) String name, @NotBlank String home,
+                 @Min(1) @Max(120) Integer age,
+                 @Pattern(regexp="woman|man|nonbinary|other") String gender) {}
+
+    @PostMapping("/guest")
+    void guest(@Valid @RequestBody Guest input, HttpServletRequest request) {
+        var place=Places.require(input.home());
+        logout(request);
+        var session=request.getSession();
+        session.setAttribute("guestName",input.name().strip());
+        session.setAttribute("guestHome",place.slug());
+        session.setAttribute("guestAge",input.age());
+        session.setAttribute("guestGender",input.gender());
+    }
+
     @PostMapping("/home")
     void updateHome(@Valid @RequestBody Home input, HttpServletRequest request) {
+        var session=request.getSession(false);
+        if(session!=null && session.getAttribute("guestName")!=null) {
+            session.setAttribute("guestHome",Places.require(input.home()).slug());
+            return;
+        }
         setHome(require(request),input.home());
     }
 

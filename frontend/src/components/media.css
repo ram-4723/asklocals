@@ -2,12 +2,48 @@
 .media-picker input[hidden] { display:none }
 .media-picker small {display:block; font-size:14px; line-height:1.55; opacity:.8; margin-top:8px}
 .post-media {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:10px; margin:14px 0}
-.post-media > button,.preview-tile {position:relative; border:none; background:rgba(108,127,130,.1); border-radius:14px; padding:0; overflow:hidden; cursor:zoom-in}
-.post-media > video,.post-media > button img,.preview-tile :is(img,video) {display:block; width:100%; max-height:370px; object-fit:contain; border-radius:14px}
-.preview-tile :is(img,video) {height:170px}
-.preview-tile button,.photo-viewer button {position:absolute; right:8px; top:8px; z-index:1; background:#172525dc; color:white; border:none; border-radius:50%; display:grid; place-items:center; width:34px; height:34px; cursor:pointer}
-.photo-viewer {margin:auto; padding:0; border:0; background:transparent; max-width:95vw; max-height:94vh}
-.photo-viewer::backdrop {background:#081414e6}
-.photo-viewer img {display:block; max-width:94vw; max-height:92vh; object-fit:contain}
-.post-media video {background:#121818}
-.media-picker button:focus-visible,.post-media button:focus-visible {outline:3px solid #079987; outline-offset:2px}
+.preview-tile {position:relative;background:var(--surface-soft);border-radius:14px;overflow:hidden}
+.preview-tile :is(img,video) {display:block;width:100%;height:170px;object-fit:contain}
+.preview-tile button,.gallery-expand {position:absolute;right:10px;top:10px;background:#19191ac7;color:white;border-radius:50%;display:grid;place-items:center;width:44px;height:44px}
+.preview-tile video,.gallery-slide video {background:#121212}
+.media-picker button:focus-visible,.gallery button:focus-visible {outline:3px solid var(--primary);outline-offset:2px}
+
+.post-gallery {width:min(100%,820px);margin:20px auto 12px}
+.gallery {position:relative;min-width:0}
+.gallery-track {
+  display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;
+  scrollbar-width:none;border-radius:16px;background:var(--surface-soft);
+  height:min(58dvh,500px);border:1px solid var(--line)
+}
+.gallery-track::-webkit-scrollbar {display:none}
+.gallery-slide {flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
+.gallery-slide :is(img,video,button) {display:block;width:100%;height:100%;object-fit:contain}
+.gallery-photo {cursor:zoom-in}
+.gallery .gallery-photo:focus-visible {outline-offset:-4px}
+.gallery-expand:hover {background:#19191af2}
+.gallery-controls {display:flex;align-items:center;justify-content:center;gap:16px;padding-top:10px}
+.gallery-controls button {
+  display:grid;place-items:center;width:44px;height:44px;border-radius:50%;
+  border:1px solid var(--line-strong);background:var(--surface);color:var(--text-strong)
+}
+.gallery-controls button[aria-disabled=true] {opacity:.38;cursor:default}
+.gallery-controls button:hover:not([aria-disabled=true]) {background:var(--primary-soft);color:var(--primary)}
+.gallery-count {font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.gallery-dots {display:flex;align-items:center;gap:6px}
+.gallery-dots span {width:8px;height:8px;border-radius:8px;background:var(--line-strong)}
+.gallery-dots .active {width:22px;background:var(--brand-gradient)}
+.media-viewer {margin:auto;padding:0;border:none;width:min(96vw,1440px);max-width:100vw;max-height:100dvh;background:transparent;color:white}
+.media-viewer::backdrop {background:#111215f5}
+.media-viewer .gallery-track {height:calc(100dvh - 90px);border:0;background:transparent}
+.media-viewer .gallery-dots span:not(.active) {background:#ffffff66}
+.media-viewer .gallery-expand:focus-visible {outline-color:var(--sun)}
+body:has(.media-viewer[open]) {overflow:hidden}
+@media(max-width:720px){
+  .post-gallery {margin:16px auto 8px}
+  .gallery-track {height:min(108vw,52dvh);border-radius:12px}
+  .gallery-controls {gap:13px;padding-top:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .gallery-track {scroll-behavior:smooth}
+  .gallery-dots span {transition:width .16s ease}
+}

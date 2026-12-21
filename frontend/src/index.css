@@ -363,12 +363,6 @@ kbd { padding: 2px 5px; border: 1px solid var(--line-strong); border-radius: 5px
 .answer-body { margin: 11px 0; color: var(--text); font-size: 14px; line-height: 1.75; white-space: pre-wrap; }
 .answer-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .answer-actions .text-button { padding: 0; font-size: 14px; }.accept-action { color: var(--green); }
-.answer-comment { display: flex; gap: 9px; margin: 9px 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft); }
-.comment-rail { width: 2px; border-radius: 2px; background: var(--line-strong); }
-.comment-content { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; font-size: 14px; }.comment-content b { color: var(--text-strong); }.comment-content span { color: var(--muted); }.comment-content small { margin-left: auto; color: var(--muted-soft); }
-.comment-form { display: flex; gap: 5px; margin-top: 9px; }
-.comment-form input { flex: 1; min-width: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 14px; }
-.comment-form .icon-button { width: 30px; height: 30px; background: var(--primary-soft); color: var(--primary); }
 .answer-empty { display: flex; align-items: center; gap: 12px; padding: 13px; border: 1px dashed var(--line-strong); border-radius: 12px; }
 .answer-empty img { width: 55px; height: 48px; object-fit: contain; }.answer-empty b { color: var(--text-strong); font-size: 14px; }.answer-empty p { color: var(--muted); font-size: 14px; }
 .answer-composer { margin-top: 13px; padding: 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
@@ -680,25 +674,9 @@ kbd { padding: 2px 5px; border: 1px solid var(--line-strong); border-radius: 5px
 .question-page .answer-actions .text-button:hover {border-color:var(--primary);background:var(--primary-soft);color:var(--primary)}
 .question-page .answer-actions .text-button svg {width:18px;height:18px}
 .question-page .answer-actions .accept-action {color:var(--green)}
-.question-page .answer-comment {gap:12px;margin:13px 0;padding:14px 16px;border:1px solid var(--line);border-radius:13px;background:var(--surface-soft)}
-.question-page .answer-comment .comment-rail {flex:none;width:3px}
-.question-page .comment-content {display:grid;gap:4px;min-width:0;font-size:15px;line-height:1.55}
-.question-page .comment-content b {color:var(--text-strong);font-size:14px}
-.question-page .comment-content span {color:var(--text);overflow-wrap:anywhere}
-.question-page .comment-content small {margin:0;color:var(--muted);font-size:14px}
-.question-page .comment-form {display:grid;gap:10px;margin-top:15px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface-soft)}
-.question-page .comment-form > label {color:var(--text-strong);font-size:16px;font-weight:750}
-.question-page .comment-compose {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px}
-.question-page .comment-compose textarea {width:100%;min-height:112px;resize:vertical;padding:13px 15px;border:1px solid var(--line-strong);border-radius:11px;background:var(--surface);color:var(--text);font:inherit;font-size:16px;line-height:1.55}
-.question-page .comment-compose textarea:focus {border-color:var(--primary);outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 12%,transparent)}
-.question-page .comment-submit {min-height:48px;padding:0 17px;font-size:15px}
 @media(max-width:540px){
   .question-page .answer-actions {gap:9px}
   .question-page .answer-actions .text-button {min-height:46px;padding:0 12px;font-size:14px}
-  .question-page .answer-comment {padding:12px}
-  .question-page .comment-content {font-size:15px}
-  .question-page .comment-compose {grid-template-columns:1fr}
-  .question-page .comment-submit {width:100%;justify-content:center}
   .question-page .answer-composer-closed {min-height:0;gap:12px;padding:18px}
   .question-page .answer-composer-closed > p {width:100%;max-width:none;text-align:left;font-size:15px}
   .question-page .answer-composer-closed > .button {min-height:52px;font-size:16px}
@@ -725,3 +703,28 @@ kbd { padding: 2px 5px; border: 1px solid var(--line-strong); border-radius: 5px
 .question-page .answer-composer-closed > .button:hover {color:var(--primary);background:var(--surface-soft)}
 .action-error {position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:92vw;background:var(--surface);color:var(--text-strong);box-shadow:var(--shadow-md);border:1px solid var(--line);border-radius:14px;padding:6px 10px 6px 18px;z-index:100;font-size:15px}
 .action-error button {display:grid;place-items:center;width:40px;height:40px}
+
+/* Discussion below each answer */
+.answer-comments {border-top:1px solid var(--line);margin-top:12px;padding-top:16px}
+.answer-comments h3 {font-size:17px;font-weight:750;color:var(--text-strong);margin:0 0 4px}
+.answer-comments li {display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;padding-block:14px}
+.answer-comments li+li {border-top:1px solid var(--line)}
+.answer-comments li:last-child {padding-bottom:4px}
+.answer-comments .avatar {width:36px;height:36px;font-size:15px}
+.comment-content {overflow-wrap:anywhere}
+.comment-content>div {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
+.comment-content a {font-weight:750;font-size:15px;color:var(--text-strong)}
+.comment-content a:hover {text-decoration:underline}
+.comment-content time,.comment-footer span {color:var(--muted);font-size:14px}
+.comment-content p {margin:4px 0 0;color:var(--text);font-size:16px;line-height:1.65;white-space:pre-wrap;max-width:72ch}
+.comment-form {display:grid;gap:10px;padding:14px;margin-top:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface-soft)}
+.comment-form label {font-size:16px;font-weight:750}
+.comment-form textarea {width:100%;min-height:96px;resize:vertical;padding:12px 14px;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface);color:var(--text);font-size:16px;line-height:1.55}
+.comment-footer {display:flex;justify-content:flex-end;align-items:center;gap:12px;flex-wrap:wrap}
+.comment-footer span {margin-right:auto}
+.comment-footer button {min-height:44px;font-size:15px}
+@media(max-width:540px){
+  .answer-comments li {gap:9px;grid-template-columns:32px minmax(0,1fr)}
+  .answer-comments .avatar {width:32px;height:32px}
+  .comment-form {padding:10px}
+}

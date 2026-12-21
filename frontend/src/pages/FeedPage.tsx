@@ -16,7 +16,6 @@ function LocationDialog({close}:{close:()=>void}){
   const nav=useNavigate()
   const next=places.find(p=>p.slug===choice)!
   async function update(){
-    if(!user){sessionStorage.setItem('asklocals-guest-home',choice);nav('/');return}
     setBusy(true)
     try{await save('auth/home',{home:choice});nav('/')}
     catch(err){setError((err as Error).message)}
@@ -25,11 +24,11 @@ function LocationDialog({close}:{close:()=>void}){
   return <div className="dialog-backdrop" onClick={e=>{if(e.target===e.currentTarget)close()}} onKeyDown={e=>{if(e.key==='Escape')close()}}>
     <section className="dialog" role="dialog" aria-modal="true" aria-label="Choose community">
       <button className="icon-button dialog-close" aria-label="Close community picker" autoFocus onClick={close}><X/></button>
-      <h2>Choose your community</h2>
+      <h2>Where do you live?</h2>
       <div className="stack-form"><LocationFields value={choice} change={choose}/>
-        <p>{user?'Make '+next.name+' your primary community or just browse its questions.':'Your choice will apply to this tab until you sign in.'}</p>
+        <p>{user?'Make '+next.name+' your hometown or just browse its questions.':'This hometown will be used during your guest session.'}</p>
         {error&&<p role="alert">{error}</p>}
-        <button className="button primary-button" disabled={busy||choice===home} onClick={update}>{user?'Confirm change':'Show '+next.name+' feed'}</button>
+        <button className="button primary-button" disabled={busy||choice===home} onClick={update}>{user?'Save hometown':'Set hometown'}</button>
         <Link className="button" to={'/places/'+choice}>Browse {next.name}</Link>
       </div>
     </section>
@@ -84,8 +83,8 @@ export function FeedPage({nearby=false}:{nearby?:boolean}){
   const explore=loc.pathname==='/explore'||loc.pathname==='/search'
   const area=params.get('area')||''
   const around=neighbours(places,place)
-  const sort=params.get('sort')??(explore?'recent':'oldest')
-  const sorted=filterQuestions(questions,{query,tag,sort:sort==='top'?'top':sort==='recent'?'recent':'oldest'})
+  const sort=explore?params.get('sort'):'recent'
+  const sorted=filterQuestions(questions,{query,tag,sort:sort==='top'?'top':sort==='oldest'?'oldest':'recent'})
   const results=explore?sorted:questionsForFeed(sorted,places,home,tab,following,nearby,area)
   const tabs=[
     {id:'all',name:'For You',Icon:Heart,to:'/'},
@@ -111,14 +110,14 @@ export function FeedPage({nearby=false}:{nearby?:boolean}){
     </section>
     <Composer key={active.slug} place={active}/>
     <nav className="al-tabs" aria-label="Question feeds">
-      {tabs.map(({id,name,Icon,to})=><Link key={id} to={to} aria-current={!explore&&id===tab?'page':undefined} className={!explore&&id===tab?'al-gradient':''}><Icon/><span>{name}{id==='primary'&&<small> (Primary)</small>}</span></Link>)}
+      {tabs.map(({id,name,Icon,to})=><Link key={id} to={to} aria-current={!explore&&id===tab?'page':undefined} className={!explore&&id===tab?'al-gradient':''}><Icon/><span>{name}</span></Link>)}
     </nav>
     <section className="al-posts" aria-label="Questions">
       {nearby&&<div className="al-tools"><label>Nearby communities <select value={area} onChange={e=>setParams({area:e.target.value})}><option value="">All around {place.name}</option>{around.map(p=><option key={p.slug} value={p.slug}>{p.name}</option>)}</select></label>
         {area&&<Follow kind="place" id={area} label={active.name}/>}</div>}
       {explore&&<>
         <div className="al-tools"><h2>{query?'Results for “'+query+'”':tag?'#'+tag:'Explore all communities'}</h2>
-          <select aria-label="Sort" value={sort} onChange={e=>{params.set('sort',e.target.value);setParams(params)}}><option value="recent">Newest first</option><option value="oldest">Oldest first</option><option value="top">Most helpful</option></select>
+          <select aria-label="Sort" value={sort??'recent'} onChange={e=>{params.set('sort',e.target.value);setParams(params)}}><option value="recent">Newest first</option><option value="oldest">Oldest first</option><option value="top">Most helpful</option></select>
         </div>
         {!tag&&<div className="al-suggestions">
           {cityFirst(places,home).filter(p=>contains(p.name+' '+p.city)).slice(0,6).map(p=><Link key={p.slug} to={'/places/'+p.slug}><MapPin/>{p.name}, {p.city}</Link>)}

@@ -40,13 +40,13 @@ components:
         createdAt: {type: string, format: date-time}
     CreateQuestion:
       type: object
-      required: [title, body, location]
+      required: [title, tags, placeSlug]
       properties:
-        title: {type: string, minLength: 15, maxLength: 150}
-        body: {type: string, minLength: 20, maxLength: 10000}
+        title: {type: string, minLength: 15, maxLength: 200}
+        body: {type: string, maxLength: 10000}
         tags: {type: array, maxItems: 5, items: {type: string}}
         location: {$ref: '#/components/schemas/GeoPoint'}
-        placeId: {type: string}
+        placeSlug: {type: string}
     QuestionPage:
       type: object
       properties:

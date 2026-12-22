@@ -80,7 +80,7 @@ The Following feed includes followed authors and neighbourhoods and shows contro
 
 ## Friends and groups
 
-Members can send, accept, decline or cancel friend requests and remove a friend. Private groups are created from the signed-in member and selected accepted friends. Group names, descriptions and membership are returned only to members through the signed-in state response. Group creation is limited to 30 selected friends and group names to 60 characters. Groups currently organize members and do not provide group messaging.
+Members can send, accept, decline or cancel friend requests and remove a friend. Private groups are created from the signed-in member and selected accepted friends. Group names, descriptions, membership, and latest activity are returned only to members through the signed-in state response. Group creation is limited to 30 selected friends and group names to 60 characters. Each group opens a private, membership-checked room with chat, separate posts, comments and photo or video sharing. Chat refreshes every eight seconds while open. Group pictures and videos are served only after server-side membership checks, including when a member removes another or deletes the group. The group creator can add accepted friends, remove members, transfer admin, leave after transferring admin, or delete the group. Members can leave at any time. Chat and post history is paged by the server, and members can see group activity in notifications. Group messages and posts are private and are not returned by the public question feed.
 
 ## Colour palette
 

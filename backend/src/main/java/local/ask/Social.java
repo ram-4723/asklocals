@@ -26,11 +26,12 @@ class FriendRequest {
 class LocalGroup {
     @Id String id=UUID.randomUUID().toString();
     String ownerId,name,description,createdAt=Instant.now().toString();
+    GroupActivity lastChat,lastPost;
     Set<String> memberIds=new LinkedHashSet<>();
 }
 
 record FriendRequestView(String id,Person person,String createdAt) {}
-record GroupSummary(String id,String name,String description,String ownerId,List<Person> members,String createdAt) {}
+record GroupSummary(String id,String name,String description,String ownerId,List<Person> members,String createdAt,GroupActivity lastChat,GroupActivity lastPost) {}
 record CreateGroup(@NotBlank @Size(min=2,max=60) String name,@Size(max=300) String description,
                    @NotEmpty @Size(max=30) Set<@NotBlank String> members) {}
 
@@ -139,6 +140,6 @@ class Social {
     private static GroupSummary view(MongoTemplate db,LocalGroup group){
         var people=group.memberIds.stream().map(id->db.findById(id,Account.class)).filter(Objects::nonNull)
             .map(Account::publicProfile).toList();
-        return new GroupSummary(group.id,group.name,group.description,group.ownerId,people,group.createdAt);
+        return new GroupSummary(group.id,group.name,group.description,group.ownerId,people,group.createdAt,group.lastChat,group.lastPost);
     }
 }

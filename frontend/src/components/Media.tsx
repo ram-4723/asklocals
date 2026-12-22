@@ -7,14 +7,14 @@ import './media.css'
 const formats = ['image/jpeg','image/png','video/mp4','video/webm']
 const MB = 1024 * 1024
 
-type GalleryProps = {questionId:string; items?:Attachment[]}
+type GalleryProps = {questionId:string; items?:Attachment[]; groupId?:string}
 
-export function MediaGallery({questionId,items=[]}:GalleryProps) {
+export function MediaGallery({questionId,items=[],groupId}:GalleryProps) {
   if(!items.length) return null
-  return <Gallery key={items.map(item=>item.id).join(':')} questionId={questionId} items={items}/>
+  return <Gallery key={items.map(item=>item.id).join(':')} base={groupId?'/api/groups/'+groupId+'/media/'+questionId:'/api/media/'+questionId} items={items}/>
 }
 
-function Gallery({questionId,items}:Required<GalleryProps>) {
+function Gallery({base,items}:{base:string;items:Attachment[]}) {
   const dialog=useRef<HTMLDialogElement>(null)
   const inline=useRef<HTMLDivElement>(null)
   const viewer=useRef<HTMLDivElement>(null)
@@ -64,7 +64,7 @@ function Gallery({questionId,items}:Required<GalleryProps>) {
           setIndex(Math.min(items.length-1,Math.max(0,next)))
         }}>
         {items.map((item,i)=>{
-          const src='/api/media/'+questionId+'/'+item.id
+          const src=base+'/'+item.id
           const photo=<img src={src} alt={'Photo '+(i+1)+' of '+items.length} loading={full?'eager':'lazy'} draggable={false}/>
           return <div key={item.id} className="gallery-slide" inert={i!==index}>
             {item.type.startsWith('video/')
@@ -106,7 +106,7 @@ function Preview({file}:{file:File}) {
   return file.type.startsWith('video/') ? <video controls playsInline preload="metadata" ref={video}/> : <img ref={image} alt={file.name}/>
 }
 
-export function Picker({files,change,disabled=false,onBusy}: {files:File[];onBusy?:(busy:boolean)=>void;change?:(list:File[])=>void;disabled?:boolean}) {
+export function Picker({files,change,disabled=false,onBusy,privateGroup=false}: {privateGroup?:boolean;files:File[];onBusy?:(busy:boolean)=>void;change?:(list:File[])=>void;disabled?:boolean}) {
   const input=useRef<HTMLInputElement>(null)
   const [error,setError]=useState('')
   const [status,setStatus]=useState('')
@@ -163,7 +163,7 @@ export function Picker({files,change,disabled=false,onBusy}: {files:File[];onBus
         {change && <button type="button" disabled={disabled||!!status} aria-label={'Remove '+file.name}
           onClick={()=>{setError('');change(files.filter((_,j)=>j!==i))}}><X size={16}/></button>}
       </div>)}</div>
-      <small>Attachments are public. Remove location metadata and private details before sharing.</small>
+      <small>{privateGroup?'Group members can see these files.':'Attachments are public.'} Remove location metadata and private details before sharing.</small>
     </>}
   </div>
 }

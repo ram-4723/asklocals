@@ -113,16 +113,31 @@ export function action(path: string, body = {}) {
   })
 }
 
-export function notifications(state: Pick<State,'user'|'questions'>) {
+export function groupNotices(group:LocalGroup,uid?:string) {
+  return [group.lastChat,group.lastPost].flatMap(item=>{
+    if(!uid||!item||item.authorId===uid)return []
+    const chat=item.kind==='chat'
+    return [{
+      id:'group-'+item.id, kind:'group', color:'green', title:group.name, time:ago(item.createdAt),
+      detail:chat?'New chat message':item.kind==='comment'?'New comment on a group post':'New group post',
+      to:'/groups/'+group.id+(chat?'':'?tab=posts&post='+item.entryId),
+      createdAt:item.createdAt
+    }]
+  }).sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))
+}
+
+export function notifications(state: Pick<State,'user'|'questions'> & Partial<Pick<State,'groups'>>) {
   const uid = state.user?.id
-  return state.questions.flatMap(q => q.answers.flatMap(a => {
+  const replies=state.questions.flatMap(q => q.answers.flatMap(a => {
     const items = []
     if (q.author.id === uid && a.author.id !== uid)
-      items.push({ id: a.id, kind: 'answer', title: a.author.displayName + ' answered your question', detail: q.title, time: ago(a.createdAt), questionId: q.id, color: 'coral' })
+      items.push({ id: a.id, kind: 'answer', title: a.author.displayName + ' answered your question', detail: q.title, time: ago(a.createdAt), to:'/q/'+q.id, createdAt:a.createdAt, color: 'coral' })
     if (a.accepted && a.author.id === uid)
-      items.push({ id: 'accepted-' + a.id, kind: 'helpful', title: 'Your answer was accepted', detail: q.title, time: 'Accepted', questionId: q.id, color: 'green' })
+      items.push({ id: 'accepted-' + a.id, kind: 'helpful', title: 'Your answer was accepted', detail: q.title, time: 'Accepted', to:'/q/'+q.id, createdAt:a.createdAt, color: 'green' })
     return items
   }))
+  const groups=state.groups?.flatMap(group=>groupNotices(group,uid))??[]
+  return [...replies,...groups].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))
 }
 
 export function filterQuestions(questions: Question[], filters: FeedFilters = {}): Question[] {

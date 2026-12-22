@@ -8,11 +8,12 @@ const pages:Record<string,string>={
   notifications:'Notifications', moderation:'Moderation', about:'About', guidelines:'Guidelines', privacy:'Privacy',
 }
 
-export function usePageTitle({questions,places,people}:State) {
+export function usePageTitle({questions,places,people,groups}:State) {
   const {pathname,search}=useLocation()
   const path=pathname.replace(/^\/|\/$/g,'')
   const [section,id,slug]=path.split('/')
   let label=pages[path]??'Page not found'
+  if (section==='groups') label=groups.find(g=>g.id===id)?.name??'Private group'
   if (section==='q') label=slug==='edit'?'Edit question':questions.find(q=>q.id===id)?.title??'Question unavailable'
   if (section==='people'&&id) label=people.find(p=>p.username===id)?.displayName??'Profile'
   if (section==='places'&&id) label=places.find(p=>p.slug===id)?.name??'Community'

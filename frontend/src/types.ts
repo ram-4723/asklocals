@@ -77,7 +77,29 @@ export interface FriendRequest {
   createdAt: string;
 }
 
+export interface GroupActivity {
+  id:string
+  entryId:string
+  authorId:string
+  createdAt:string
+  kind:'chat'|'posts'|'comment'
+}
+
+export interface GroupReply {
+  id:string
+  authorId:string
+  body:string
+  createdAt:string
+}
+
+export interface GroupEntry extends GroupReply {
+  media:Attachment[]
+  comments:GroupReply[]
+}
+
 export interface LocalGroup {
+  lastChat?:GroupActivity|null
+  lastPost?:GroupActivity|null
   id: string;
   name: string;
   description: string;

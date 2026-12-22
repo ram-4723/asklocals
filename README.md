@@ -13,7 +13,7 @@
 - **Answers and discussion:** one-at-a-time photo and video slideshows, comments grouped by answer, and an accepted answer chosen by the question author.
 - **Likes and saves:** like questions and answers, bookmark questions privately, and follow people and places.
 - **Profiles:** profile and cover photos, bio, interests, local knowledge, visibility controls, and stats.
-- **Community features:** friends and friend requests, local groups, notifications, reporting, and moderator review.
+- **Community features:** friends and friend requests, private group chat, photo and video posts with comments, member and admin controls, notifications, reporting, and moderator review.
 - **Media handling:** client-side compression before upload, stored in MongoDB GridFS.
 - **Light and dark mode.**
 

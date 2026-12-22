@@ -1,5 +1,5 @@
-import { notifications, action, save, useCommunity } from '../lib/community';
-import { Link } from 'react-router-dom';
+import { groupNotices, notifications, action, save, useCommunity } from '../lib/community';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, BadgeCheck, Bell, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Heart, MapPin, MessageCircle, ShieldCheck, Sparkles, ThumbsDown, ThumbsUp, Users } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Avatar, QuestionCard } from '../components/QuestionCard';
@@ -14,6 +14,7 @@ export function PeopleDirectory() { const {people,questions}=useCommunity().data
 }
 
 export function FriendsPage() {
+  const navigate=useNavigate()
   const state=useCommunity().data!
   const {openSignIn}=useAuth()
   const [name,setName]=useState('')
@@ -26,8 +27,8 @@ export function FriendsPage() {
     if(busy)return
     setBusy(true);setError('')
     try{
-      await save<LocalGroup>('groups',{name,description,members:selected})
-      setName('');setDescription('');setSelected([])
+      const created=await save<LocalGroup>('groups',{name,description,members:selected})
+      navigate('/groups/'+created.id)
     }catch(err){setError((err as Error).message)}finally{setBusy(false)}
   }
   function toggle(id:string){setSelected(current=>current.includes(id)?current.filter(item=>item!==id):[...current,id])}
@@ -42,8 +43,20 @@ export function FriendsPage() {
       {state.sentFriendRequests.length>0&&<div className="social-outgoing"><h3>Requests sent</h3>{state.people.filter(person=>state.sentFriendRequests.includes(person.id)).map(person=><article className="social-row" key={person.id}><Avatar initials={person.initials} color={person.avatarColor} imageUrl={person.avatarUrl}/><div><b>{person.displayName}</b><small>Waiting for a reply</small></div><button className="button button-outline" onClick={()=>action('friends/requests/'+person.id+'/cancel')}>Cancel request</button></article>)}</div>}
     </section>
     <section className="social-section"><div className="social-heading"><div><span className="eyebrow">MAKE YOUR CIRCLE</span><h2>Private groups</h2></div><span className="social-count">{state.groups.length}</span></div>
+      {state.groups.length>0&&<div className="group-grid">{state.groups.map(group=>{
+        const unread=groupNotices(group,state.user?.id).some(n=>!state.readNotifications.includes(n.id))
+        return <article className="group-card" key={group.id}>
+          <span className="group-icon"><Users size={20}/></span>
+          <div>
+            <h3><Link to={'/groups/'+group.id}>{group.name}</Link></h3>
+            {group.description&&<p>{group.description}</p>}
+            <small>{group.members.length} {group.members.length===1?'member':'members'} · Private</small>
+            <span className="open-room"><MessageCircle size={18}/> Open chat {unread&&<b>New</b>} <ChevronRight size={18}/></span>
+          </div>
+          <div className="group-members">{group.members.slice(0,5).map(person=><Link key={person.id} to={'/people/'+person.username} aria-label={person.displayName}><Avatar initials={person.initials} color={person.avatarColor} imageUrl={person.avatarUrl}/></Link>)}</div>
+        </article>
+      })}</div>}
       <form className="group-create" onSubmit={create}><h3>Create a group</h3><p>Only you and the friends you select will see this group.</p><label>Group name<input value={name} onChange={event=>setName(event.target.value)} required minLength={2} maxLength={60} placeholder="Weekend food spots"/></label><label>Description (optional)<textarea value={description} onChange={event=>setDescription(event.target.value)} maxLength={300} rows={2} placeholder="What this group is for"/></label><fieldset><legend>Add friends</legend>{state.friends.length?state.friends.map(person=><label className="group-choice" key={person.id}><input type="checkbox" checked={selected.includes(person.id)} onChange={()=>toggle(person.id)}/><Avatar initials={person.initials} color={person.avatarColor} imageUrl={person.avatarUrl}/><span>{person.displayName}</span></label>):<p className="social-empty">Add friends before creating a group.</p>}</fieldset>{error&&<p role="alert" className="form-error">{error}</p>}<button className="button primary-button" disabled={busy||selected.length===0}>{busy?'Creating…':'Create group'}</button></form>
-      {state.groups.length>0?<div className="group-grid">{state.groups.map(group=><article className="group-card" key={group.id}><span className="group-icon"><Users size={18}/></span><div><h3>{group.name}</h3>{group.description&&<p>{group.description}</p>}<small>{group.members.length} {group.members.length===1?'member':'members'} · private</small></div><div className="group-members">{group.members.map(person=><Link key={person.id} to={'/people/'+person.username} title={person.displayName}><Avatar initials={person.initials} color={person.avatarColor} imageUrl={person.avatarUrl}/></Link>)}</div></article>)}</div>:<p className="social-empty">Your private groups will appear here.</p>}
     </section>
   </div>
 }
@@ -57,7 +70,7 @@ export function BookmarksPage() {
 export function NotificationsPage() {
   const state=useCommunity().data!; const notificationItems=notifications(state); const read=state.readNotifications;
   const unread = notificationItems.filter(n=>!read.includes(n.id)).length;
-  return <div className="notifications-page page-enter"><div className="page-heading"><div><span className="eyebrow"><Bell size={13}/> A LITTLE NEIGHBOURHOOD NEWS</span><h1>Your people are here.</h1><p>Thoughtful things happening around the places you care about.</p></div><span className="notification-unread-count">{unread} unread</span></div><div className="notifications-toolbar"><span>RECENT</span><button className="text-button" onClick={() => { action('read',{ids:notificationItems.map(n=>n.id),read:true});  }}><Check size={14}/> Mark all as read</button></div><div className="notification-list">{notificationItems.map((item, index) => { const isRead = read.includes(item.id); return <motion.article className={`notification-card ${isRead ? 'is-read' : ''}`} key={item.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * .05 }}><span className={`notification-icon notification-${item.color}`}>{item.kind === 'answer' ? <MessageCircle size={17}/> : item.kind === 'helpful' ? <ThumbsUp size={17}/> : <Users size={17}/>}</span><div className="notification-copy"><b>{item.title}</b><p>{item.detail}</p><small><Clock3 size={12}/>{item.time}</small></div>{!isRead && <span className="notification-unread-dot" aria-label="Unread"/>}<Link to={`/q/${item.questionId}`} className="notification-open" aria-label="Open related question"><ChevronRight size={17}/></Link><button className="notification-read-button" aria-label={isRead ? 'Mark as unread' : 'Mark as read'} onClick={() => { action('read',{ids:[item.id],read:!isRead});  }}>{isRead ? <CheckCircle2 size={15}/> : <span/>}</button></motion.article>; })}</div><p className="demo-notice notification-demo-note"><Sparkles size={13}/> Replies and accepted answers appear here.</p></div>;
+  return <div className="notifications-page page-enter"><div className="page-heading"><div><span className="eyebrow"><Bell size={13}/> A LITTLE NEIGHBOURHOOD NEWS</span><h1>Your people are here.</h1><p>Thoughtful things happening around the places you care about.</p></div><span className="notification-unread-count">{unread} unread</span></div><div className="notifications-toolbar"><span>RECENT</span><button className="text-button" onClick={() => { action('read',{ids:notificationItems.map(n=>n.id),read:true});  }}><Check size={14}/> Mark all as read</button></div><div className="notification-list">{notificationItems.map((item, index) => { const isRead = read.includes(item.id); return <motion.article className={`notification-card ${isRead ? 'is-read' : ''}`} key={item.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * .05 }}><span className={`notification-icon notification-${item.color}`}>{item.kind === 'answer' ? <MessageCircle size={17}/> : item.kind === 'helpful' ? <ThumbsUp size={17}/> : <Users size={17}/>}</span><div className="notification-copy"><b>{item.title}</b><p>{item.detail}</p><small><Clock3 size={12}/>{item.time}</small></div>{!isRead && <span className="notification-unread-dot" aria-label="Unread"/>}<Link to={item.to} className="notification-open" aria-label={item.kind==='group'?'Open '+item.title:'Open related question'}><ChevronRight size={17}/></Link><button className="notification-read-button" aria-label={isRead ? 'Mark as unread' : 'Mark as read'} onClick={() => { action('read',{ids:[item.id],read:!isRead});  }}>{isRead ? <CheckCircle2 size={15}/> : <span/>}</button></motion.article>; })}</div><p className="demo-notice notification-demo-note"><Sparkles size={13}/> Group activity, replies and accepted answers appear here.</p></div>;
 }
 
 export function ModerationPage() {

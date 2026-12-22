@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { cityFirst, filterQuestions, notifications, followed, neighbours, questionsForFeed } from './community'
+import { cityFirst, filterQuestions, groupNotices, notifications, followed, neighbours, questionsForFeed } from './community'
 import { seedState } from './demo-data'
 
 it('filters without changing the cached question order', () => {
@@ -76,4 +76,17 @@ it('puts the current city first without changing catalogue order within cities',
   const places=['B','A','B','A'].map((city,i)=>({city,slug:String(i),name:String(i)}))
   expect(cityFirst(places,'3').map(p=>p.slug)).toEqual(['1','3','0','2'])
   expect(places[0].slug).toBe('0')
+})
+
+it('routes private group chat, post and comment notices to their room',()=>{
+  const group={
+    id:'group-1',name:'Friends',description:'',ownerId:'me',members:[],createdAt:'2026-04-01T00:00:00Z',
+    lastChat:{id:'chat-1',entryId:'chat-1',authorId:'friend',createdAt:'2026-04-01T10:00:00Z',kind:'chat' as const},
+    lastPost:{id:'reply-1',entryId:'post-1',authorId:'friend',createdAt:'2026-04-01T11:00:00Z',kind:'comment' as const}
+  }
+  const items=groupNotices(group,'me')
+  expect(items.map(item=>item.id)).toEqual(['group-reply-1','group-chat-1'])
+  expect(items[0].to).toBe('/groups/group-1?tab=posts&post=post-1')
+  expect(items[1].to).toBe('/groups/group-1')
+  expect(groupNotices(group,'friend')).toEqual([])
 })

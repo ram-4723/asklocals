@@ -96,6 +96,11 @@ class Media {
         if(q==null) throw missing;
         var item=java.util.stream.Stream.concat(q.media.stream(),q.answers.stream().flatMap(a->a.media.stream()))
             .filter(m->m.id().equals(id)).findFirst().orElseThrow(()->missing);
+        return serve(item);
+    }
+
+    ResponseEntity<Resource> serve(Attachment item) {
+        String id=item.id();
         // Spring handles browser byte-range requests against this repeatable resource.
         Resource resource=new AbstractResource(){
             public String getDescription(){return "Attachment "+id;}
@@ -104,6 +109,7 @@ class Media {
         };
         return ResponseEntity.ok().header("Cross-Origin-Resource-Policy","same-origin")
             .header("Content-Security-Policy","default-src 'none'; sandbox")
+            .header("Cache-Control","private, no-store")
             .contentType(MediaType.parseMediaType(item.type())).body(resource);
     }
 
@@ -178,7 +184,8 @@ class Media {
             var referenced=new org.springframework.data.mongodb.core.query.Criteria().orOperator(
                 where("avatarMediaId").is(id),where("coverMediaId").is(id),
                 where("media.id").is(id),where("answers.media.id").is(id));
-            if(!db.exists(query(referenced),Account.class)&&!db.exists(query(referenced),Question.class))
+            if(!db.exists(query(referenced),Account.class)&&!db.exists(query(referenced),Question.class)
+                    &&!db.exists(query(where("media.id").is(id)),GroupEntry.class))
                 bucket.delete(new ObjectId(id));
         }
     }

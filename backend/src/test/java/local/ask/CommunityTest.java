@@ -88,6 +88,7 @@ class CommunityTest {
     }
 
     @Test void mediaVisibilityAndRanges() throws Exception {
+        long filesBefore=db.getCollection("media.files").countDocuments();
         var u=register("photo");
         var body=json.writeValueAsBytes(Map.of("title","Where is this coffee shop?","tags",List.of(),"placeSlug","mg-road"));
         var image=new java.io.ByteArrayOutputStream();
@@ -97,7 +98,7 @@ class CommunityTest {
         var fake=new org.springframework.mock.web.MockMultipartFile("files","bad.png","image/png",body);
         mvc.perform(multipart("/api/questions").file(part).file(photo).file(fake).cookie(u).header("X-AskLocals","1"))
             .andExpect(status().isUnsupportedMediaType());
-        assertEquals(0,db.getCollection("media.files").countDocuments());
+        assertEquals(filesBefore,db.getCollection("media.files").countDocuments());
         var q=result(mvc.perform(multipart("/api/questions").file(part).file(photo).cookie(u).header("X-AskLocals","1")));
         String id=q.get("id").asText();
         String path="/api/media/"+id+"/"+q.at("/media/0/id").asText();
@@ -355,5 +356,61 @@ class CommunityTest {
         assertFalse(db.findById(q.id,Question.class).answer(a.id).votes.containsKey(uid(user)));
         send(user,path+a.id+"/2",Map.of()).andExpect(status().isBadRequest());
         db.remove(q);
+    }
+
+    @Test void privateRoomPermissionsAndHistory() throws Exception {
+        var owner=register("room-owner");
+        var friend=register("room-friend");
+        var outsider=register("room-other");
+        String friendId=uid(friend);
+        String ownerId=uid(owner);
+        send(owner,"friends/requests/"+friendId,Map.of()).andExpect(status().isOk());
+        var pending=result(mvc.perform(get("/api/state").cookie(friend))).at("/friendRequests/0/id").asText();
+        send(friend,"friends/requests/"+pending+"/accept",Map.of()).andExpect(status().isOk());
+        var group=result(send(owner,"groups",Map.of("name","Private room","members",List.of(friendId))));
+        String path="groups/"+group.get("id").asText();
+        String url="/api/"+path;
+        mvc.perform(get(url+"/chat").cookie(guestSession())).andExpect(status().isUnauthorized());
+        mvc.perform(get(url+"/chat").cookie(outsider)).andExpect(status().isNotFound());
+        send(outsider,path+"/posts",Map.of("body","hidden")).andExpect(status().isNotFound());
+        send(owner,path+"/chat",Map.of("body"," ")).andExpect(status().isBadRequest());
+        String msg=result(send(owner,path+"/chat",Map.of("body","Private chat!"))).path("id").asText();
+        var image=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(4,4,1),"png",image);
+        var part=new org.springframework.mock.web.MockMultipartFile("post","post.json","application/json","{}".getBytes());
+        var photo=new org.springframework.mock.web.MockMultipartFile("files","photo.png","image/png",image.toByteArray());
+        var entry=result(mvc.perform(multipart(url+"/chat").file(part).file(photo).cookie(friend).header("X-AskLocals","1")));
+        String photoId=entry.path("id").asText();
+        String mediaPath=url+"/media/"+photoId+"/"+entry.at("/media/0/id").asText();
+        mvc.perform(get(mediaPath).cookie(outsider)).andExpect(status().isNotFound());
+        mvc.perform(get(mediaPath).cookie(owner).header("Range","bytes=1-3")).andExpect(status().isPartialContent())
+            .andExpect(header().string("Cache-Control","no-store"));
+        assertEquals(photoId,result(mvc.perform(get(url+"/chat").cookie(owner))).at("/entries/0/id").asText());
+        assertEquals(msg,result(mvc.perform(get(url+"/chat").param("before",photoId).cookie(friend))).at("/entries/0/id").asText());
+        String post=result(send(friend,path+"/posts",Map.of("body","Our plan"))).path("id").asText();
+        send(outsider,path+"/posts/"+post+"/comments",Map.of("body","No")).andExpect(status().isNotFound());
+        send(owner,path+"/posts/"+msg+"/comments",Map.of("body","No")).andExpect(status().isNotFound());
+        send(owner,path+"/posts/"+post+"/comments",Map.of("body","Yes")).andExpect(status().isOk());
+        assertEquals("Yes",result(mvc.perform(get(url+"/posts/"+post).cookie(friend))).at("/comments/0/body").asText());
+        var state=result(mvc.perform(get("/api/state").cookie(friend)));
+        assertEquals("comment",state.at("/groups/0/lastPost/kind").asText());
+        assertFalse(state.toString().contains("Private chat!"));
+        assertTrue(result(mvc.perform(get("/api/state").cookie(outsider))).get("groups").isEmpty());
+        mvc.perform(delete(url).cookie(friend).header("X-AskLocals","1")).andExpect(status().isForbidden());
+        send(friend,path+"/members/"+ownerId+"/remove",Map.of()).andExpect(status().isForbidden());
+        send(owner,path+"/members/"+ownerId+"/remove",Map.of()).andExpect(status().isConflict());
+        send(owner,path+"/members/"+friendId+"/remove",Map.of()).andExpect(status().isOk());
+        mvc.perform(get(mediaPath).cookie(friend)).andExpect(status().isNotFound());
+        mvc.perform(get(url+"/posts/"+post).cookie(friend)).andExpect(status().isNotFound());
+        send(owner,path+"/members/"+uid(outsider)+"/add",Map.of()).andExpect(status().isForbidden());
+        send(owner,path+"/members/"+friendId+"/add",Map.of()).andExpect(status().isOk());
+        send(owner,path+"/members/"+friendId+"/transfer",Map.of()).andExpect(status().isOk());
+        send(owner,path+"/members/"+ownerId+"/remove",Map.of()).andExpect(status().isOk());
+        mvc.perform(get(url+"/chat").cookie(owner)).andExpect(status().isNotFound());
+        mvc.perform(delete(url).cookie(friend).header("X-AskLocals","1")).andExpect(status().isOk());
+        mvc.perform(get(mediaPath).cookie(friend)).andExpect(status().isNotFound());
+        assertNull(db.findById(msg,GroupEntry.class));
+        assertNull(db.getCollection("media.files").find(new org.bson.Document("_id",
+            new org.bson.types.ObjectId(entry.at("/media/0/id").asText()))).first());
     }
 }

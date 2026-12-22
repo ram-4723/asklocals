@@ -124,7 +124,7 @@ function Layout(){
       {menu&&<button className="al-shade" aria-label="Close navigation" onClick={()=>setMenu(false)}/>}
       <aside className={'al-side'+(menu?' shown':'')}>
         <nav aria-label="Dashboard">{links.map(({name,path,Icon,private:auth})=>
-          <button className={current===path?'selected':''} key={path} onClick={()=>auth?privatePage(path):nav(path)}><Icon/>{name}{path==='/notifications'&&badge}</button>
+          <button className={current===path||(path==='/friends'&&location.pathname.startsWith('/groups/'))?'selected':''} key={path} onClick={()=>auth?privatePage(path):nav(path)}><Icon/>{name}{path==='/notifications'&&badge}</button>
         )}<button className="al-drawer-explore" onClick={()=>nav('/explore')}><Compass/>Explore</button></nav>
         <section className="al-communities"><h2>Explore Communities</h2>
           {[area,...neighbours(state.places,area).slice(0,3)].map((p,i)=>
